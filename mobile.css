@@ -1,0 +1,66 @@
+ .demo-notice{background:#e8f1ed;color:#14593c;text-align:center;padding:7px;font-size:12px;font-weight:700}.demo-enter{display:block;width:100%;padding:12px;margin:8px 0;border:1px solid #14593c;border-radius:12px;background:#e8f1ed;color:#14593c;font:inherit;font-weight:700;cursor:pointer} @media(max-width:720px){html,body{max-width:100%;overflow-x:clip} body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}.header{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));height:auto}.header-inner{gap:8px;flex-wrap:nowrap}.logo{font-size:15px;gap:4px}.header-right{gap:4px}.nav{position:fixed;bottom:0;left:0;right:0;width:100%;display:flex;justify-content:space-around;gap:0;background:white;border-top:1px solid var(--border);padding:6px 3px calc(6px + env(safe-area-inset-bottom));z-index:110;box-shadow:0 -3px 18px #0000000d;overflow:visible}.nav-tab{flex:1;min-width:0;padding:7px 1px;font-size:11px;white-space:normal;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.2}.nav-tab.active{background:var(--green-light);color:var(--green)}.nav-tab.active::after{display:none}.nav-tab svg{width:22px;height:22px}.main{padding:16px 12px}.notif-panel{width:min(340px,calc(100vw - 24px));position:fixed;top:95px;left:12px}.modal-backdrop{padding:12px}.modal{padding:18px;max-height:85dvh}.toast{max-width:calc(100vw - 24px);width:max-content}.login-screen{overflow-y:auto}input,select,textarea{font-size:16px!important}img{max-width:100%}}
+#appSplash{position:fixed;inset:0;z-index:20000;background:#14593c;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .25s}#appSplash img,.app-login-logo img{width:84px;height:84px;border-radius:22px}#appSplash strong,.app-login-logo strong{font-size:32px;font-weight:800}#appSplash span{font-size:15px}#appSplash.done{opacity:0;pointer-events:none}.login-screen{display:block;background:#f4f9f6;overflow-y:auto}.login-brand{display:none}.login-form-side{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100%;height:auto;overflow:visible;padding: max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));box-sizing:border-box;gap:22px}.app-login-logo{display:flex;flex-direction:column;align-items:center;gap:7px;color:#14593c}.app-login-logo span{font-size:14px;color:#527467}.login-form-wrap{max-width:420px;background:white;border-radius:24px;padding:24px;box-sizing:border-box;box-shadow:0 8px 35px #14593c0d}.login-form-header{margin-bottom:18px;text-align:right}.login-field-input{min-height:52px;font-size:16px}.login-submit{min-height:52px}.login-options{justify-content:flex-end}.app-demo-hint{font-size:12px;color:#527467;margin:0 0 16px;line-height:1.8}.login-screen.hidden{pointer-events:none}@media(max-height:720px){.login-form-side{justify-content:flex-start;gap:12px}.app-login-logo img{width:64px;height:64px}.login-form-wrap{padding:18px}}@media(prefers-reduced-motion:reduce){#appSplash{transition:none}}
+
+/* V3: compact mobile layout; preserve readable text and touch targets. */
+@media (max-width: 720px) {
+ .main {padding:12px 10px;}
+ .page-header {gap:8px;margin-bottom:14px;align-items:center;}
+ .page-title {font-size:22px;line-height:1.3;}
+ .page-sub {font-size:13px;line-height:1.5;}
+ .section-title {font-size:16px;margin:18px 0 10px;}
+ .stats-row,.page[data-page="appts"] .stats-row {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px;}
+ .stat-card,.page[data-page="appts"] .stat-card,.page[data-page="appts"] .stat-card.compact-stat-box {min-height:0;padding:9px 5px;gap:5px;flex-direction:column;justify-content:center;text-align:center;border-radius:12px;}
+ .stat-card .left {text-align:center;min-width:0;}
+ .stat-card .num,.page[data-page="appts"] .stat-card .num {font-size:20px;}
+ .stat-card .lbl,.page[data-page="appts"] .stat-card .lbl {font-size:11.5px;margin-top:3px;line-height:1.35;}
+ .stat-icon,.page[data-page="appts"] .stat-card .stat-icon {width:30px;height:30px;border-radius:9px;}
+ .stat-icon svg,.page[data-page="appts"] .stat-card .stat-icon svg {width:17px;height:17px;}
+ .cards-grid {grid-template-columns:minmax(0,1fr);gap:9px;}
+ .item-card {padding:12px;min-height:0;border-radius:12px;border-top-width:3px;}
+ .item-card .person-tag {top:10px;right:12px;padding:3px 8px;}
+ .item-card .card-body {margin-top:29px;padding:0;min-width:0;}
+ .item-card:has(.card-percent) .card-body {padding-left:60px;min-height:45px;}
+ .card-percent {top:35px;left:12px;width:46px;height:46px;}
+ .card-percent svg {width:46px;height:46px;}
+ .card-percent .pct {font-size:11px;}
+ .card-percent .lbl-ltz {font-size:9px;}
+ .card-title {font-size:16px;margin-bottom:3px;}
+ .card-meta {margin:10px 0 9px;padding-top:8px;gap:5px;}
+ .card-actions {gap:6px;}
+ .page[data-page="appts"] .item-card {gap:5px;}
+ .item-card .appt-top-row {margin-top:25px;margin-bottom:0;}
+ .page .item-card:has(.appt-top-row) .card-body {margin-top:2px;padding:0;}
+ .appointment-time-top {padding:5px 9px;}
+ .appointment-hospital {font-size:15px;}
+ .appointment-clinic {font-size:13px;}
+ .action-row {gap:8px;margin-bottom:12px;}
+ .btn-primary,.btn-secondary,.btn-confirm,.btn-postpone,.btn-finished,.btn-attended-done,.btn-attended-undo,.add-new-med-btn,.sos-btn,.holder-btn,.escort-action-btn,.btn-submit,.btn-cancel {min-height:44px;padding:7px 10px;font-size:13px;gap:5px;}
+ .btn-primary svg,.btn-secondary svg,.sos-btn svg,.add-new-med-btn svg,.card-actions button svg {width:16px;height:16px;flex-shrink:0;}
+ .file-card,.supporter-card,.holder-card,.condition-card,.vital-card,.mrec-summary-card,.after-card,.role-card {padding:11px;border-radius:12px;gap:8px;}
+ .file-card {margin-bottom:8px;}
+ .file-icon,.sup-avatar,.holder-avatar,.mrec-summary-ic,.vital-card-ic,.access-section-ic,.watch-voice-ic {width:32px;height:32px;border-radius:9px;}
+ .file-icon svg,.mrec-summary-ic svg,.vital-card-ic svg,.access-section-ic svg,.watch-voice-ic svg {width:18px;height:18px;}
+ .mrec-summary,.mrec-conditions-grid,.vital-cards-grid,.access-holders-grid {gap:8px;}
+ .mrec-summary-val {font-size:18px;}
+ .vital-card-value {font-size:22px;}
+ .vital-card-head {gap:6px;margin-bottom:8px;}
+ .holder-card.invite-new {min-height:140px;padding:14px;}
+ .watch-voice-report-btn,.access-section-header {padding:10px;gap:8px;margin-bottom:10px;}
+ .logo-mark {width:30px;height:30px;}
+ .bell-btn {width:44px;height:44px;}
+ .bell-btn svg,.nav-tab svg {width:19px;height:19px;}
+ .nav-tab {min-height:48px;padding:5px 1px;gap:3px;}
+ .user-pill {min-height:44px;padding:3px 7px;gap:5px;}
+ .user-pill .avatar {width:27px;height:27px;font-size:12px;}
+ .modal {padding:14px;}
+ .med-details-row {padding:9px 10px;gap:7px;}
+ .login-form-wrap {padding:18px;border-radius:18px;}
+ .login-field-input,.login-submit {min-height:48px;}
+}
+
+@media(max-width:720px){
+.page-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}.page-header>div{min-width:0;overflow-wrap:anywhere}.page-header>.sos-btn{grid-column:2;grid-row:1;justify-self:end;align-self:start;max-width:112px;min-height:44px;font-size:11px;line-height:1.3;padding:6px 8px;gap:4px;text-align:center}
+.person-filters,.mrec-tabs{flex-wrap:wrap;overflow:visible;max-width:100%}.person-pill,.mrec-tab{white-space:normal;min-width:0;max-width:100%;overflow-wrap:anywhere}.mrec-tab{flex:1 1 42%;padding:8px 5px;min-height:44px}
+.header-inner,.header-right,.card-actions,.card-meta,.action-row,.med-details-row{flex-wrap:wrap;min-width:0}.main,.page,.modal,.login-form-wrap,.item-card,.file-card,.supporter-card,.holder-card{min-width:0;max-width:100%;overflow-wrap:anywhere}.main *,.modal *{min-width:0}.main button,.modal button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.mrec-summary,.mrec-conditions-grid,.vital-cards-grid,.access-holders-grid,.footer-inner{grid-template-columns:minmax(0,1fr)}.card-actions,.field-row,.field-row-3,.after-med-row{grid-template-columns:repeat(2,minmax(0,1fr))}.modal input,.modal select,.modal textarea{max-width:100%;min-width:0}.nav{overflow:visible}.nav-tab{white-space:normal;overflow-wrap:anywhere;min-width:0}.after-file-chip .file-name{white-space:normal;overflow-wrap:anywhere}.med-days-picker{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
