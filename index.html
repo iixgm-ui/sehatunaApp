@@ -1506,58 +1506,15 @@
   .sup-cta:hover { border-color: var(--green); color: var(--green); }
 
   /* Footer */
-  .footer {
-    background: var(--green);
-    color: white;
-    padding: 40px 32px 24px;
-    margin-top: 60px;
-  }
-  .footer-inner {
-    max-width: 1400px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 40px;
-    align-items: start;
-  }
-  .footer .logo {
-    color: white;
-    margin-bottom: 14px;
-  }
-  .footer .logo-mark {
-    background: rgba(255,255,255,0.15);
-    color: white;
-  }
-  .footer p { font-size: 13px; opacity: 0.85; line-height: 1.7; }
-  .footer-links {
-    display: flex;
-    gap: 26px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-self: center;
-  }
-  .footer-links a {
-    color: white;
-    opacity: 0.85;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 500;
-    transition: opacity 0.15s;
-  }
-  .footer-links a:hover { opacity: 1; }
-  .footer-bottom {
-    max-width: 1400px;
-    margin: 32px auto 0;
-    padding-top: 20px;
-    border-top: 1px solid rgba(255,255,255,0.15);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12.5px;
-    opacity: 0.85;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
+
+
+
+
+
+
+
+
+
   .vision-badge {
     background: rgba(255,255,255,0.12);
     padding: 6px 14px;
@@ -1582,8 +1539,8 @@
   @media (max-width: 1024px) {
     .cards-grid { grid-template-columns: repeat(2, 1fr); }
     .stats-row { grid-template-columns: 1fr; }
-    .footer-inner { grid-template-columns: 1fr; }
-    .footer-links { justify-content: flex-start; }
+
+
   }
   @media (max-width: 720px) {
     .header { padding: 0 16px; height: auto; padding-top: 12px; }
@@ -1606,7 +1563,7 @@
   .file-card { cursor: pointer; }
   .supporter-card { cursor: default; }
   .supporter-card .sup-cta { cursor: pointer; }
-  .footer-links a { cursor: pointer; }
+
 
   /* Notification panel */
   .notif-wrap { position: relative; }
@@ -3898,15 +3855,11 @@
   }
 
   /* ═══ FOOTER (restored to original layout) ════════════════ */
-  .footer-inner {
-    grid-template-columns: 1fr 2fr;
-  }
-  .footer-links {
-    justify-content: flex-end;
-  }
+
+
   @media (max-width: 1024px) {
-    .footer-inner { grid-template-columns: 1fr; }
-    .footer-links { justify-content: flex-start; }
+
+
   }
 
   /* ═══ LOGIN SCREEN ═══════════════════════════════════════════ */
@@ -4309,19 +4262,9 @@
   .login-submit.loading .submit-text { opacity: 0.85; }
 
   /* Footer note */
-  .login-footer-note {
-    margin-top: 24px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--text-mute);
-    line-height: 1.6;
-  }
-  .login-footer-note a {
-    color: var(--green);
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .login-footer-note a:hover { text-decoration: underline; }
+
+
+
 
   /* Responsive */
   @media (max-width: 920px) {
@@ -8492,34 +8435,7 @@
 
 </main>
 
-<!-- ═══ FOOTER ═══════════════════════════════════════════════ -->
-<footer class="footer">
-  <div class="footer-inner">
-    <div>
-      <div class="logo">
-        <span>منصة صحتنا</span>
-        <div class="logo-mark">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-        </div>
-      </div>
-      <p>المنصة الوطنية الموحدة للرعاية الصحية، تمكنك من إدارة ملفك الصحي وملفات أفراد أسرتك بكل يسر وسهولة.</p>
-    </div>
-    <nav class="footer-links">
-      <a href="#">عن المنصة</a>
-      <a href="#">الأسئلة الشائعة</a>
-      <a href="#">سياسة الخصوصية</a>
-      <a href="#">شروط الاستخدام</a>
-      <a href="#">اتصل بنا</a>
-    </nav>
-  </div>
-  <div class="footer-bottom">
-    <div>جميع الحقوق محفوظة © منصة صحتنا 2026</div>
-    <div class="vision-badge">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-      تطبيقاً لـ رؤية السعودية 2030
-    </div>
-  </div>
-</footer>
+
 
 <!-- ═══ TOAST ═══════════════════════════════════════════════ -->
 <div class="toast" id="toast">
@@ -13350,13 +13266,6 @@
     });
   });
 
-  // ── Footer links ─────────────────────────────────────
-  document.querySelectorAll('.footer-links a').forEach(a => {
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      showToast('فتح صفحة: ' + a.textContent.trim());
-    });
-  });
 
   // ═══ INVITE MODAL: ROLE RADIO + DYNAMIC HOLDER CREATION ═══
   // Toggle radio cards visually
