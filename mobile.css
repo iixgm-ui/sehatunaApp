@@ -66,17 +66,8 @@
 }
 
 
-/* V6 accessibility and native-app refinements */
-:root { color-scheme: light; }
-:focus-visible { outline: 3px solid #287a58 !important; outline-offset: 3px; }
-button, a, input, select, textarea { touch-action: manipulation; }
-button, .nav-tab, .btn-primary, .btn-secondary, .btn-confirm, .btn-submit { -webkit-tap-highlight-color: transparent; }
-@media (max-width: 720px) {
-  .nav { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  .nav-tab { min-height: 52px; }
-  button, [role="button"] { min-height: 44px; }
-  input, select, textarea { scroll-margin-bottom: 100px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
+/* V6: accessible focus and stable mobile tap behavior */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #8B6BAE;outline-offset:3px}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@supports(padding:max(0px)){body{padding-bottom:env(safe-area-inset-bottom)}}

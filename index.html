@@ -6723,20 +6723,20 @@
 
       <!-- Traditional login form -->
       
-<p class="app-demo-hint">نسخة تجريبية · الهوية: 0000000000 · كلمة المرور: demo123</p><form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
+<p class="app-demo-hint" id="authModeHint">سجّلي الدخول ببريدك الإلكتروني وكلمة المرور.</p><form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
         <div class="login-field">
           <label class="login-field-label" for="loginUsername">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            رقم الهوية
+            البريد الإلكتروني
           </label>
           <div class="login-field-input-wrap">
             <input
-              type="text"
+              type="email"
               id="loginUsername"
               class="login-field-input"
-              placeholder="أدخل رقم الهوية التجريبي"
-              autocomplete="off"
-              inputmode="numeric"
+              placeholder="name@example.com"
+              autocomplete="email"
+              inputmode="email"
             >
           </div>
           <span class="login-field-error" id="usernameError">
@@ -6771,13 +6771,14 @@
 
         <div class="login-options">
           
-          <button type="button" class="login-forgot" onclick="alert('هذه نسخة تجريبية. كلمة المرور للتجربة: demo123')">نسيت كلمة المرور؟</button>
+          <button type="button" class="login-forgot" id="resetPasswordBtn">نسيت كلمة المرور؟</button>
         </div>
 
         <button type="submit" class="login-submit" id="loginSubmitBtn">
           <span class="spinner"></span>
           <span class="submit-text">تسجيل الدخول</span>
         </button>
+        <button type="button" class="login-forgot" id="toggleSignupBtn" style="display:block;margin:16px auto 0;">إنشاء حساب جديد</button>
 
         
       </form>
@@ -7032,7 +7033,7 @@
       <span>مواعيد اليوم</span>
     </div>
     <div class="cards-grid">
-      <div class="item-card person-saraa">
+      <div class="item-card person-saraa" data-appt-id="sehaty-appt-01" data-after-id="sehaty-appt-01" data-person-key="me">
         <div class="person-tag saraa">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
           سارة (أنا)
@@ -7066,7 +7067,7 @@
       <span>هذا الأسبوع</span>
     </div>
     <div class="cards-grid">
-      <div class="item-card person-father">
+      <div class="item-card person-father" data-appt-id="sehaty-appt-03" data-after-id="sehaty-appt-03" data-person-key="father">
         <div class="person-tag father">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
           الوالد (عبدالله)
@@ -7093,7 +7094,7 @@
         </div>
       </div>
 
-      <div class="item-card person-mother">
+      <div class="item-card person-mother" data-appt-id="home-mother-internal-01" data-after-id="home-mother-internal-01" data-person-key="mother">
         <div class="person-tag mother">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
           نورة (الوالدة)
@@ -10552,9 +10553,19 @@
     }, 500);
   }
 
-  function markCardAsConfirmed(card, actions, msg) {
+  async function markCardAsConfirmed(card, actions, msg) {
     const isMed = card.querySelector('.card-percent') !== null;
 
+    if (isMed && window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+      const medId = card.dataset.medId || '';
+      try {
+        if (medId) await window.sehatnaCloud.recordMedicationEvent(medId, 'taken');
+      } catch (err) {
+        console.error('Medication event save failed:', err);
+        showToast('تعذّر حفظ تأكيد الجرعة في حسابك. حاولي مجددًا.');
+        return;
+      }
+    }
     if (isMed) {
       // ── Medication path: brief "تم" badge (NOT undoable) then remove from list ──
       adjustCardAdherence(card, +2); // small bump for successful dose
@@ -10619,8 +10630,9 @@
   }
 
   document.querySelectorAll('.item-card').forEach(card => {
-    // Skip cards on the appointments page; they have their own button handlers
+    // Appointment cards on Home and Appointments share the dedicated attendance workflow.
     if (card.closest('.page[data-page="appts"]')) return;
+    if (card.closest('.page[data-page="home"]') && !card.querySelector('.card-percent')) return;
     bindCardButtons(card);
   });
 
@@ -10684,7 +10696,7 @@
   });
 
   // Delete action
-  document.getElementById('medKebabDelete').addEventListener('click', (e) => {
+  document.getElementById('medKebabDelete').addEventListener('click', async (e) => {
     e.stopPropagation();
     const card = medKebabTargetCard;
     closeMedKebab();
@@ -10695,10 +10707,11 @@
       const medId = card.dataset.medId;
       if (medId) {
         try {
+          if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) await window.sehatnaCloud.deleteMedication(medId);
           const all = loadSavedMeds();
           const filtered = all.filter(m => m.id !== medId);
           persistSavedMeds(filtered);
-        } catch (err) {}
+        } catch (err) { console.error(err); showToast('تعذّر حذف الدواء من الحساب.'); return; }
       }
       removeMedCardSmoothly(card, `تم حذف ${medName}`);
     }
@@ -10846,6 +10859,12 @@
     try {
       localStorage.setItem(MED_STORE_KEY, JSON.stringify(arr));
     } catch (e) {}
+    if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+      window.sehatnaCloud.syncMedications(arr).catch(err => {
+        console.error('Medication sync failed:', err);
+        showToast('تم الحفظ على هذا الجهاز، وتعذرت المزامنة مع الحساب');
+      });
+    }
   }
 
   function showFieldError(inputId, errorId, message) {
@@ -11520,6 +11539,9 @@
           all.push(appt);
         }
         localStorage.setItem('sehatna_user_appts_v1', JSON.stringify(all));
+        if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+          window.sehatnaCloud.syncAppointments(all).catch(err => { console.error(err); showToast('تعذرت مزامنة تعديل الموعد'); });
+        }
       } catch (e) {}
 
       // Remove the old card and add a new one in the correct grid
@@ -11641,6 +11663,12 @@
     try {
       localStorage.setItem(APPTS_STORE_KEY, JSON.stringify(arr));
     } catch (e) {}
+    if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+      window.sehatnaCloud.syncAppointments(arr).catch(err => {
+        console.error('Appointment sync failed:', err);
+        showToast('تم الحفظ على هذا الجهاز، وتعذرت المزامنة مع الحساب');
+      });
+    }
   }
 
   // Format time like "09:30 صباحاً"
@@ -12093,7 +12121,7 @@
   });
 
   // Delete action — remove from DOM + localStorage if user-added
-  document.getElementById('apptKebabDelete').addEventListener('click', (e) => {
+  document.getElementById('apptKebabDelete').addEventListener('click', async (e) => {
     e.stopPropagation();
     const card = apptKebabTargetCard;
     closeApptKebab();
@@ -12104,13 +12132,14 @@
       // Remove from user-saved appts in localStorage
       if (apptId) {
         try {
+          if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) await window.sehatnaCloud.deleteAppointment(apptId);
           const raw = localStorage.getItem('sehatna_user_appts_v1');
           if (raw) {
             const all = JSON.parse(raw);
             const filtered = all.filter(a => a.id !== apptId);
             localStorage.setItem('sehatna_user_appts_v1', JSON.stringify(filtered));
           }
-        } catch (err) {}
+        } catch (err) { console.error(err); showToast('تعذّر حذف الموعد من الحساب.'); return; }
       }
       // Animate removal then refresh stats
       card.style.transition = 'opacity 0.4s ease, transform 0.4s ease, max-height 0.45s ease, margin 0.45s ease, padding 0.45s ease';
@@ -12219,19 +12248,28 @@
   // Read details from a card's DOM
   function readApptFromCard(card) {
     if (!card) return null;
+    const id = card.dataset.apptId || '';
+    const linkedCard = card.closest('.page[data-page="home"]') && id
+      ? document.querySelector(`.page[data-page="appts"] .item-card[data-appt-id="${id}"]`)
+      : null;
+    const sourceCard = card.querySelector('.appointment-hospital') ? card : (linkedCard || card);
+    const timeNode = sourceCard.querySelector('.appt-time-value');
+    const timeText = timeNode ? (() => {
+      const n = timeNode.cloneNode(true);
+      const p = n.querySelector('.appt-time-period');
+      return p ? n.textContent.replace(p.textContent, '').trim() : n.textContent.trim();
+    })() : (card.querySelector('.time-pill')?.textContent.trim().match(/\d{1,2}:\d{2}/)?.[0] || '');
+    const dateText = sourceCard.querySelector('.appt-date-value')?.textContent.trim() ||
+      card.querySelector('.date-pill')?.textContent.trim().match(/\d{4}-\d{2}-\d{2}/)?.[0] || '';
     return {
-      id: card.dataset.apptId || '',
-      hospital: card.querySelector('.appointment-hospital')?.textContent.trim() || '',
-      clinic: card.querySelector('.appointment-clinic')?.textContent.trim() || '',
-      doctor: card.querySelector('.appointment-doctor')?.textContent.trim() || '',
-      time: card.querySelector('.appt-time-value')?.cloneNode(true) ? (() => {
-        const n = card.querySelector('.appt-time-value').cloneNode(true);
-        const p = n.querySelector('.appt-time-period');
-        return p ? n.textContent.replace(p.textContent, '').trim() : n.textContent.trim();
-      })() : '',
-      period: card.querySelector('.appt-time-period')?.textContent.trim() || '',
-      date: card.querySelector('.appt-date-value')?.textContent.trim() || '',
-      escortNeeded: card.dataset.escortNeeded === '1',
+      id,
+      hospital: sourceCard.querySelector('.appointment-hospital')?.textContent.trim() || card.querySelector('.card-title')?.textContent.trim() || '',
+      clinic: sourceCard.querySelector('.appointment-clinic')?.textContent.trim() || card.querySelector('.card-title')?.textContent.trim() || '',
+      doctor: sourceCard.querySelector('.appointment-doctor')?.textContent.trim() || card.querySelector('.card-sub')?.textContent.trim() || '',
+      time: timeText,
+      period: sourceCard.querySelector('.appt-time-period')?.textContent.trim() || '',
+      date: dateText,
+      escortNeeded: sourceCard.dataset.escortNeeded === '1',
       escortName: (() => {
         const ass = card.querySelector('.escort-pill.assigned');
         if (!ass) return '';
@@ -12387,29 +12425,50 @@
   }
 
   // ── Handle "حضرت" click → open after-appointment modal + mark attended ──
-  function handleAttendClick(card) {
+  async function handleAttendClick(card) {
     if (!card) return;
+    if (card.dataset.attendanceSaving === '1') return;
     const a = readApptFromCard(card);
-    if (!a) return;
+    if (!a || !a.id) { showToast('تعذّر تحديد الموعد'); return; }
+    if (isApptAttended(a.id)) {
+      const existingAfterId = card.dataset.afterId || a.afterId || a.id;
+      if (typeof openAfterAppointmentModal === 'function') openAfterAppointmentModal(existingAfterId, card);
+      return;
+    }
+    card.dataset.attendanceSaving = '1';
+    const confirmButton = card.querySelector('.btn-confirm');
+    if (confirmButton) confirmButton.disabled = true;
+    try {
+      if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+        await window.sehatnaCloud.recordAttendance(a);
+      }
+    } catch (cloudError) {
+      console.error('Attendance cloud save failed:', cloudError);
+      showToast('لم يُحفظ الحضور في الحساب. تحققي من الاتصال ثم حاولي مجددًا.');
+      card.dataset.attendanceSaving = '0';
+      if (confirmButton) confirmButton.disabled = false;
+      return;
+    }
+    card.dataset.attendanceSaving = '0';
 
     // Mark as attended in localStorage
     const state = loadAttendedState();
     state[a.id] = { attendedAt: Date.now(), afterId: a.afterId || a.id };
     saveAttendedState(state);
 
-    // Update card UI: replace [حضرت + إعادة جدولة] with [تم + تراجع]
-    updateAttendedUI(card, true);
-
-    // ── Move the card from the upcoming grid to the past grid ──
+    // Update every card representing this same appointment, on both pages.
+    const matchingCards = Array.from(document.querySelectorAll('.item-card[data-appt-id]'))
+      .filter(item => item.dataset.apptId === a.id);
     const pastGrid = document.getElementById('apptsPastGrid');
-    if (pastGrid && card.parentElement !== pastGrid) {
-      // Remember which grid it came from so we can move it back on undo
-      card.dataset.originalGrid = card.parentElement?.id || 'apptsUpcomingGrid';
-      pastGrid.insertBefore(card, pastGrid.firstChild);
-      // Remove the kebab menu since past appointments are read-only
-      const kebab = card.querySelector('.med-kebab');
-      if (kebab) kebab.remove();
-    }
+    matchingCards.forEach(item => {
+      updateAttendedUI(item, true);
+      if (item.closest('.page[data-page="appts"]') && pastGrid && item.parentElement !== pastGrid) {
+        item.dataset.originalGrid = item.parentElement?.id || 'apptsUpcomingGrid';
+        pastGrid.insertBefore(item, pastGrid.firstChild);
+        const kebab = item.querySelector('.med-kebab');
+        if (kebab) kebab.remove();
+      }
+    });
 
     // Open after-appointment form
     const afterId = card.dataset.afterId || card.dataset.apptId;
@@ -12423,10 +12482,14 @@
     if (typeof refreshApptStats === 'function') refreshApptStats();
   }
 
-  function handleUndoAttend(card) {
+  async function handleUndoAttend(card) {
     if (!card) return;
     const id = card.dataset.apptId;
     const afterId = card.dataset.afterId || id;
+    if (window.sehatnaCloud && window.sehatnaCloud.isAuthenticated()) {
+      try { await window.sehatnaCloud.undoAttendance(id); }
+      catch (err) { console.error('Undo attendance cloud save failed:', err); showToast('تعذّر مزامنة التراجع. حاولي مجددًا.'); return; }
+    }
 
     // 1. Remove attended state
     const state = loadAttendedState();
@@ -12439,32 +12502,29 @@
       if (typeof persistAfterStore === 'function') persistAfterStore();
     }
 
-    // 3. Remove "has-data" indicator + badge from the card
-    const afterBtn = card.querySelector('.after-appointment-btn');
-    if (afterBtn) afterBtn.classList.remove('has-data');
-    const badge = card.querySelector('.after-badge');
-    if (badge) badge.remove();
-
-    // 4. Close after-appointment modal if it's currently open for this card
+    // 3-6. Keep every representation of this appointment in sync across pages.
+    const matchingCards = Array.from(document.querySelectorAll('.item-card[data-appt-id]'))
+      .filter(item => item.dataset.apptId === id);
     const afterModal = document.getElementById('afterAppointmentModal');
-    if (afterModal && (afterModal.classList.contains('open') || afterModal.classList.contains('active'))) {
-      if (typeof closeAfterAppointmentModal === 'function') {
-        closeAfterAppointmentModal();
+    if (afterModal && (afterModal.classList.contains('open') || afterModal.classList.contains('active')) && typeof closeAfterAppointmentModal === 'function') {
+      closeAfterAppointmentModal();
+    }
+    matchingCards.forEach(item => {
+      const afterBtn = item.querySelector('.after-appointment-btn');
+      if (afterBtn) afterBtn.classList.remove('has-data');
+      const badge = item.querySelector('.after-badge');
+      if (badge) badge.remove();
+      updateAttendedUI(item, false);
+      if (item.closest('.page[data-page="appts"]')) {
+        const originalGridId = item.dataset.originalGrid || 'apptsUpcomingGrid';
+        const originalGrid = document.getElementById(originalGridId);
+        if (originalGrid && item.parentElement !== originalGrid) {
+          originalGrid.insertBefore(item, originalGrid.firstChild);
+          if (typeof attachApptKebab === 'function') attachApptKebab(item);
+        }
       }
-    }
-
-    // 5. Revert UI from "تم/تراجع" back to "حضرت/إعادة جدولة"
-    updateAttendedUI(card, false);
-
-    // 6. Move the card back to its original grid (typically upcoming)
-    const originalGridId = card.dataset.originalGrid || 'apptsUpcomingGrid';
-    const originalGrid = document.getElementById(originalGridId);
-    if (originalGrid && card.parentElement !== originalGrid) {
-      originalGrid.insertBefore(card, originalGrid.firstChild);
-      // Restore the kebab menu when card returns to upcoming
-      if (typeof attachApptKebab === 'function') attachApptKebab(card);
-    }
-    delete card.dataset.originalGrid;
+      delete item.dataset.originalGrid;
+    });
 
     // Re-apply filters and stats
     if (typeof applyApptFilters === 'function') applyApptFilters();
@@ -12545,6 +12605,23 @@
       bindCardActionButtons(card);
     });
   }
+
+  // Home-page حضرت buttons use the exact same attendance workflow as the appointments page.
+  document.querySelectorAll('.page[data-page="home"] .item-card').forEach(card => {
+    const btn = card.querySelector('.card-actions .btn-confirm');
+    if (!btn || btn.dataset.homeAttendBound === '1') return;
+    btn.dataset.homeAttendBound = '1';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleAttendClick(card);
+    });
+    const undoOrDone = card.querySelector('.btn-attended-done');
+    if (undoOrDone) undoOrDone.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const afterId = card.dataset.afterId || card.dataset.apptId;
+      openAfterAppointmentModal(afterId, card);
+    });
+  });
 
   // ═══ ESCORT: claim & restore ═══════════════════════════════
   function loadEscortAssignments() {
@@ -12837,8 +12914,9 @@
   function restoreAttendedState() {
     const state = loadAttendedState();
     Object.keys(state).forEach(apptId => {
-      const card = document.querySelector(`.item-card[data-appt-id="${apptId}"]`);
-      if (card) updateAttendedUI(card, true);
+      document.querySelectorAll('.item-card[data-appt-id]').forEach(card => {
+        if (card.dataset.apptId === apptId) updateAttendedUI(card, true);
+      });
     });
   }
 
@@ -15722,6 +15800,10 @@
 
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="supabase-integration.js"></script>
+<script src="sanad.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

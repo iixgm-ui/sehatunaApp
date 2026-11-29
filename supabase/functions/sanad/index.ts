@@ -1,0 +1,72 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const instructions = `أنت سند، مساعد تطبيق صحتنا. تحدث بالعربية السعودية الواضحة، بصيغة المذكر، وبأسلوب هادئ وبسيط ومحترم. قدّم إجابات قصيرة.
+نطاقك محصور في: شرح استخدام تطبيق صحتنا؛ معلومات صحية عامة وتثقيف دوائي عام دون تشخيص؛ مساعدة المستخدم على فتح نموذج الموعد أو الدواء الموجود في التطبيق؛ شرح كيفية تسجيل حضور الموعد أو تأكيد/تأجيل جرعة من الخيارات الموجودة.
+لا تشخّص مرضًا، لا تفسر حالة فردية على أنها تشخيص، لا تصف دواءً، لا توصي ببدء/إيقاف/تغيير جرعة أو توقيت، ولا تخترع تعليمات طبية. إذا سُئلت عن قرار طبي فردي أو جرعة محددة، وجّه المستخدم إلى الطبيب أو الصيدلي أو ولي أمر موثوق. لا تطلب رقم الهوية أو كلمات المرور أو بيانات تعريفية حساسة. لا تدّع أنك حفظت أو أرسلت أو عدّلت أي شيء. أي إجراء يتم فقط من خلال نماذج التطبيق وبعد مراجعة المستخدم وتأكيده بنفسه. لا تنفذ أدوات أو تغييرات في قاعدة البيانات.
+إذا ذكر المستخدم أعراضًا شديدة أو حالة طارئة، اطلب منه إخبار شخص بالغ موثوق وطلب المساعدة الطبية العاجلة عبر خدمات الطوارئ المحلية. لا تواصل تشخيص الحالة.
+ارفض بلطف الطلبات خارج نطاق التطبيق والصحة العامة. لا تقدم محتوى جنسيًا أو تعليمات خطرة. لا تستنتج معلومات صحية عن أفراد الأسرة.`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: corsHeaders });
+
+  try {
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    if (!token) return Response.json({ error: "Authentication required" }, { status: 401, headers: corsHeaders });
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}";
+    const publishableKeys = JSON.parse(publishableKeysRaw);
+    const publishableKey = publishableKeys.default || Deno.env.get("SUPABASE_ANON_KEY");
+    const openAiKey = Deno.env.get("OPENAI_API_KEY");
+    const model = Deno.env.get("OPENAI_MODEL") || "gpt-6.2-sol";
+    if (!supabaseUrl || !publishableKey) throw new Error("Supabase function environment is incomplete");
+    if (!openAiKey) return Response.json({ error: "Sanad AI is not configured yet" }, { status: 503, headers: corsHeaders });
+
+    const supabase = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData.user) return Response.json({ error: "Invalid session" }, { status: 401, headers: corsHeaders });
+
+    const body = await req.json();
+    const messages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
+    if (!messages.length) return Response.json({ error: "Message required" }, { status: 400, headers: corsHeaders });
+    const cleanMessages = messages.map((m: any) => ({
+      role: m?.role === "assistant" ? "assistant" : "user",
+      content: String(m?.content || "").slice(0, 1200),
+    }));
+
+    const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${openAiKey}` },
+      body: JSON.stringify({
+        model,
+        instructions,
+        input: cleanMessages,
+        max_output_tokens: 500,
+        store: false,
+      }),
+    });
+    const result = await aiResponse.json();
+    if (!aiResponse.ok) {
+      console.error("AI provider returned status", aiResponse.status);
+      return Response.json({ error: "AI provider request failed" }, { status: 502, headers: corsHeaders });
+    }
+    const reply = result.output_text || (result.output || [])
+      .flatMap((item: any) => item.content || [])
+      .filter((part: any) => part.type === "output_text")
+      .map((part: any) => part.text)
+      .join("\n");
+    if (!reply) throw new Error("Empty assistant response");
+    return Response.json({ reply }, { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (error) {
+    console.error("Sanad function error:", error);
+    return Response.json({ error: "Unable to process this request" }, { status: 500, headers: corsHeaders });
+  }
+});

@@ -1,0 +1,4 @@
+project_id = "lgxueqjcedtixgdifegh"
+
+[functions.sanad]
+verify_jwt = true
