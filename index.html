@@ -6723,20 +6723,21 @@
 
       <!-- Traditional login form -->
       
-<p class="app-demo-hint" id="authModeHint">سجّلي الدخول ببريدك الإلكتروني وكلمة المرور.</p><form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
+<p class="app-demo-hint" id="authModeHint">تسجيل دخول تجريبي لعرض تطبيق صحتنا.</p><form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
         <div class="login-field">
           <label class="login-field-label" for="loginUsername">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            البريد الإلكتروني
+            رقم الهوية
           </label>
           <div class="login-field-input-wrap">
             <input
-              type="email"
+              type="text"
               id="loginUsername"
               class="login-field-input"
-              placeholder="name@example.com"
-              autocomplete="email"
-              inputmode="email"
+              placeholder="أدخل رقم الهوية التجريبي"
+              autocomplete="off"
+              inputmode="numeric"
+              maxlength="10"
             >
           </div>
           <span class="login-field-error" id="usernameError">
@@ -6771,14 +6772,14 @@
 
         <div class="login-options">
           
-          <button type="button" class="login-forgot" id="resetPasswordBtn">نسيت كلمة المرور؟</button>
+          
         </div>
 
         <button type="submit" class="login-submit" id="loginSubmitBtn">
           <span class="spinner"></span>
           <span class="submit-text">تسجيل الدخول</span>
         </button>
-        <button type="button" class="login-forgot" id="toggleSignupBtn" style="display:block;margin:16px auto 0;">إنشاء حساب جديد</button>
+        <p class="app-demo-hint" style="text-align:center;margin:14px 0 0;">هذا تسجيل تجريبي للعرض فقط — استخدمي رقمًا وهميًا من 10 أرقام.</p>
 
         
       </form>
@@ -15549,59 +15550,50 @@
     const usernameError = document.getElementById('usernameError');
     const passwordError = document.getElementById('passwordError');
     const submitBtn = document.getElementById('loginSubmitBtn');
-
+    const textEl = submitBtn.querySelector('.submit-text');
     let hasError = false;
 
-    // Validate username
-    if (!username.value.trim()) {
+    const idValue = username.value.trim();
+    if (!/^\\d{10}$/.test(idValue)) {
       username.classList.add('error');
-      usernameError.textContent = '';
-      usernameError.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> الرجاء إدخال رقم الهوية';
+      usernameError.innerHTML = 'الرجاء إدخال رقم هوية تجريبي مكوّن من 10 أرقام';
       usernameError.classList.add('show');
       hasError = true;
-    } else if (username.value.trim().length < 3) {
-      username.classList.add('error');
-      usernameError.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> الاسم/السجل قصير جداً';
-      usernameError.classList.add('show');
-      hasError = true;
+    } else {
+      username.classList.remove('error');
+      usernameError.classList.remove('show');
     }
 
-    // Validate password
-    if (!password.value) {
+    if (!password.value || password.value.length < 4) {
       password.classList.add('error');
-      passwordError.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> الرجاء إدخال كلمة المرور';
+      passwordError.innerHTML = 'أدخلي كلمة مرور تجريبية (4 أحرف على الأقل)';
       passwordError.classList.add('show');
       hasError = true;
-    } else if (password.value.length < 4) {
-      password.classList.add('error');
-      passwordError.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> كلمة المرور قصيرة جداً';
-      passwordError.classList.add('show');
-      hasError = true;
+    } else {
+      password.classList.remove('error');
+      passwordError.classList.remove('show');
     }
 
     if (hasError) {
-      // Shake animation
       const form = document.getElementById('loginForm');
       form.style.animation = 'none';
-      requestAnimationFrame(() => {
-        form.style.animation = 'loginShake 0.4s ease';
-      });
+      requestAnimationFrame(() => { form.style.animation = 'loginShake 0.4s ease'; });
       return;
     }
 
-    // Show loading state
     submitBtn.classList.add('loading');
     submitBtn.disabled = true;
-    const textEl = submitBtn.querySelector('.submit-text');
-    if (textEl) textEl.textContent = 'جاري تسجيل الدخول...';
+    if (textEl) textEl.textContent = 'جاري الدخول...';
 
-    if (username.value.trim() !== '0000000000' || password.value !== 'demo123') {
-      submitBtn.classList.remove('loading'); submitBtn.disabled=false; textEl.textContent='تسجيل الدخول';
-      passwordError.textContent='استخدمي بيانات التجربة الموضحة أعلاه'; passwordError.classList.add('show'); return;
-    }
-    password.value=''; username.value='';
-    try { sessionStorage.setItem('sehatna_logged_in','1'); } catch(e) {}
-    hideLoginScreen();
+    setTimeout(() => {
+      try { sessionStorage.setItem('sehatna_logged_in', '1'); } catch (e) {}
+      password.value = '';
+      username.value = '';
+      hideLoginScreen();
+      submitBtn.classList.remove('loading');
+      submitBtn.disabled = false;
+      if (textEl) textEl.textContent = 'تسجيل الدخول';
+    }, 450);
   }
 
   function hideLoginScreen() {
@@ -15800,9 +15792,6 @@
 
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
-<script src="supabase-integration.js"></script>
 <script src="sanad.js"></script>
 <script src="pwa.js"></script>
 </body>
