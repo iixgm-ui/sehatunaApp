@@ -15832,48 +15832,6 @@
 <script src="supabase-integration.js"></script>
 <script src="sanad.js"></script>
 <script src="pwa.js"></script>
-<script>
-// Demo login: create a Supabase anonymous session so protected Edge Functions can authenticate.
-(function(){
-  async function bindLogin(){
-    const form=document.getElementById('loginForm');
-    const idInput=document.getElementById('loginUsername');
-    const passInput=document.getElementById('loginPassword');
-    const button=document.getElementById('loginSubmitBtn');
-    if(!form||!idInput||!passInput||!button) return;
-    form.addEventListener('submit',async function(e){
-      e.preventDefault(); e.stopPropagation();
-      const id=idInput.value.trim(), pass=passInput.value;
-      const idErr=document.getElementById('usernameError'), passErr=document.getElementById('passwordError');
-      if(idErr){idErr.textContent='أدخل رقم هوية مكوّن من 10 أرقام';idErr.classList.remove('show');}
-      if(passErr){passErr.textContent='رقم الهوية أو كلمة المرور غير صحيحة';passErr.classList.remove('show');}
-      idInput.classList.remove('error');passInput.classList.remove('error');
-      if(!/^\\d{10}$/.test(id)){idInput.classList.add('error');if(idErr)idErr.classList.add('show');return;}
-      if(id!=='1122334455'||pass!=='12345'){passInput.classList.add('error');if(passErr)passErr.classList.add('show');return;}
-      const original=button.querySelector('.submit-text')?.textContent||button.textContent;
-      button.disabled=true;if(button.querySelector('.submit-text'))button.querySelector('.submit-text').textContent='جاري الدخول...';
-      try{
-        if(!window.sehatnaSupabase) throw new Error('تعذر تحميل اتصال Supabase');
-        const {data,error}=await window.sehatnaSupabase.auth.getSession();
-        if(error) throw error;
-        if(!data.session){
-          const anon=await window.sehatnaSupabase.auth.signInAnonymously();
-          if(anon.error) throw anon.error;
-        }
-        try{sessionStorage.setItem('sehatna_logged_in','1');}catch(_){}
-        const screen=document.getElementById('loginScreen');
-        if(screen){screen.classList.add('hidden');document.body.classList.remove('app-locked');screen.style.display='none';}
-      }catch(err){
-        console.error('Demo login/Supabase anonymous auth failed:',err);
-        if(passErr){passErr.textContent='فعّلي Anonymous Sign-ins في Supabase Authentication ثم أعيدي المحاولة.';passErr.classList.add('show');}
-        else if(typeof window.showToast==='function')window.showToast('تعذّر تسجيل الدخول التجريبي. فعّلي Anonymous Sign-ins في Supabase.');
-      }finally{
-        button.disabled=false;if(button.querySelector('.submit-text'))button.querySelector('.submit-text').textContent=original;
-      }
-    },true);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindLogin);else bindLogin();
-})();
 
 </body>
 </html>
