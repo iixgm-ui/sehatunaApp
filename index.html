@@ -6723,7 +6723,7 @@
 
       <!-- Traditional login form -->
       
-<p class="app-demo-hint" id="authModeHint">تسجيل دخول تجريبي لعرض تطبيق صحتنا.</p><form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
+<form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();" novalidate>
         <div class="login-field">
           <label class="login-field-label" for="loginUsername">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -6734,7 +6734,7 @@
               type="text"
               id="loginUsername"
               class="login-field-input"
-              placeholder="أدخل رقم الهوية التجريبي"
+              placeholder="أدخل رقم الهوية"
               autocomplete="off"
               inputmode="numeric"
               maxlength="10"
@@ -6779,7 +6779,7 @@
           <span class="spinner"></span>
           <span class="submit-text">تسجيل الدخول</span>
         </button>
-        <p class="app-demo-hint" style="text-align:center;margin:14px 0 0;">هذا تسجيل تجريبي للعرض فقط — استخدمي رقمًا وهميًا من 10 أرقام.</p>
+        
 
         
       </form>
@@ -15551,12 +15551,13 @@
     const passwordError = document.getElementById('passwordError');
     const submitBtn = document.getElementById('loginSubmitBtn');
     const textEl = submitBtn.querySelector('.submit-text');
+    const idValue = username.value.trim();
+    const passwordValue = password.value;
     let hasError = false;
 
-    const idValue = username.value.trim();
-    if (!/^\\d{10}$/.test(idValue)) {
+    if (idValue !== '1122334455') {
       username.classList.add('error');
-      usernameError.innerHTML = 'الرجاء إدخال رقم هوية تجريبي مكوّن من 10 أرقام';
+      usernameError.innerHTML = 'رقم الهوية غير صحيح';
       usernameError.classList.add('show');
       hasError = true;
     } else {
@@ -15564,9 +15565,9 @@
       usernameError.classList.remove('show');
     }
 
-    if (!password.value || password.value.length < 4) {
+    if (passwordValue !== '12345') {
       password.classList.add('error');
-      passwordError.innerHTML = 'أدخلي كلمة مرور تجريبية (4 أحرف على الأقل)';
+      passwordError.innerHTML = 'كلمة المرور غير صحيحة';
       passwordError.classList.add('show');
       hasError = true;
     } else {
