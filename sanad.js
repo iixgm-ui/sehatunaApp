@@ -3,24 +3,31 @@
   'use strict';
   const style = document.createElement('style');
   style.textContent = `
-  .sanad-launch{position:fixed;z-index:900;left:18px;bottom:calc(82px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:12px 17px;background:#70518F;color:#fff;font:700 14px inherit;box-shadow:0 6px 22px #39224a35;cursor:pointer}
-  .sanad-panel{position:fixed;z-index:1000;left:14px;bottom:calc(140px + env(safe-area-inset-bottom));width:min(390px,calc(100vw - 28px));height:min(570px,calc(100dvh - 180px));display:none;flex-direction:column;background:#fff;border:1px solid #e7deed;border-radius:20px;box-shadow:0 16px 55px #24132d30;overflow:hidden;color:#29232f}
-  .sanad-panel.open{display:flex}.sanad-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#70518F;color:#fff}.sanad-head strong{font-size:16px}.sanad-head small{display:block;opacity:.85;margin-top:3px}.sanad-head button{background:transparent;border:0;color:white;font-size:22px;cursor:pointer}
-  .sanad-notice{padding:9px 13px;background:#f7f3fa;color:#62566b;font-size:11px;line-height:1.6}
-  .sanad-messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:10px;background:#fcfbfd}.sanad-msg{max-width:88%;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.sanad-msg.user{align-self:flex-start;background:#eee7f4}.sanad-msg.assistant{align-self:flex-end;background:#f2f5f2}.sanad-actions{display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap}.sanad-actions button{border:1px solid #ded3e8;border-radius:12px;padding:8px 10px;background:#fff;color:#60457b;font-size:12px;cursor:pointer}.sanad-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #eee7f2}.sanad-compose textarea{flex:1;resize:none;min-height:42px;max-height:100px;border:1px solid #ddd3e7;border-radius:12px;padding:10px;font:inherit;font-size:13px;outline-color:#8b6bae}.sanad-send{border:0;border-radius:12px;background:#70518F;color:white;padding:0 14px;font-weight:700}.sanad-status{font-size:11px;color:#7c7184;padding:0 13px 7px}.sanad-confirm{display:flex;gap:8px;padding:8px 12px}.sanad-confirm button{flex:1;border:0;border-radius:10px;padding:9px;background:#70518F;color:#fff}.sanad-confirm button:last-child{background:#eee;color:#44394d}
-  @media(max-width:480px){.sanad-panel{left:8px;width:calc(100vw - 16px);bottom:calc(132px + env(safe-area-inset-bottom));height:min(570px,calc(100dvh - 160px))}.sanad-launch{left:12px}}
+  :root{--sanad-green:#1ABC89;--sanad-deep:#128765;--sanad-soft:#E9F8F2;--sanad-ink:#24352f}
+  .sanad-launch{position:fixed;z-index:900;left:18px;bottom:calc(82px + env(safe-area-inset-bottom));border:0;border-radius:999px;padding:10px 16px 10px 11px;background:var(--sanad-green);color:#fff;font:700 14px inherit;box-shadow:0 7px 24px #0c795432;cursor:pointer;display:flex;align-items:center;gap:9px}
+  .sanad-launch img{width:30px;height:30px;border-radius:50%;background:#fff;object-fit:cover;padding:2px}
+  .sanad-panel{position:fixed;z-index:1000;left:14px;bottom:calc(140px + env(safe-area-inset-bottom));width:min(400px,calc(100vw - 28px));height:min(590px,calc(100dvh - 180px));display:none;flex-direction:column;background:#fff;border:1px solid #d8eee5;border-radius:24px;box-shadow:0 18px 55px #173f3030;overflow:hidden;color:var(--sanad-ink)}
+  .sanad-panel.open{display:flex}.sanad-head{display:flex;align-items:center;gap:11px;padding:15px 16px;background:linear-gradient(135deg,var(--sanad-green),var(--sanad-deep));color:#fff}.sanad-avatar{width:43px;height:43px;border-radius:50%;object-fit:cover;background:#fff;padding:3px;flex:none}.sanad-head strong{font-size:16px}.sanad-head small{display:block;opacity:.9;margin-top:3px;font-size:11px}.sanad-head button{margin-right:auto;background:#ffffff20;border:0;border-radius:10px;color:white;font-size:22px;width:34px;height:34px;cursor:pointer}
+  .sanad-notice{padding:8px 12px;background:#f1faf6;color:#537165;font-size:10.5px;line-height:1.6;border-bottom:1px solid #e5f2eb}
+  .sanad-messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:10px;background:#fbfdfc}.sanad-msg{max-width:88%;padding:11px 13px;border-radius:16px;font-size:13px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}.sanad-msg.user{align-self:flex-start;background:#e5f6ef;color:#235443;border-bottom-right-radius:5px}.sanad-msg.assistant{align-self:flex-end;background:#f2f5f3;color:#283b32;border-bottom-left-radius:5px}
+  .sanad-quick{display:flex;gap:7px;padding:0 12px 9px;flex-wrap:wrap}.sanad-quick button,.sanad-actions button{border:1px solid #cce8dc;border-radius:999px;padding:7px 10px;background:#fff;color:#167653;font-size:11px;cursor:pointer}
+  .sanad-actions{display:flex;gap:7px;padding:0 12px 9px;flex-wrap:wrap}.sanad-actions button{border-radius:10px}
+  .sanad-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #e8f1ec;background:#fff}.sanad-compose textarea{flex:1;resize:none;min-height:42px;max-height:100px;border:1px solid #d6e8df;border-radius:13px;padding:10px;font:inherit;font-size:13px;outline-color:var(--sanad-green);background:#fbfdfc}.sanad-send{border:0;border-radius:12px;background:var(--sanad-green);color:white;padding:0 14px;font-weight:700;min-width:58px}.sanad-send:disabled{opacity:.55}.sanad-status{font-size:10.5px;color:#7c9187;padding:0 13px 7px}.sanad-confirm{display:flex;gap:8px;padding:8px 12px}.sanad-confirm button{flex:1;border:0;border-radius:11px;padding:9px;background:var(--sanad-green);color:#fff}.sanad-confirm button:last-child{background:#eef2ef;color:#44554c}
+  @media(max-width:480px){.sanad-panel{left:8px;width:calc(100vw - 16px);bottom:calc(132px + env(safe-area-inset-bottom));height:min(590px,calc(100dvh - 160px));border-radius:21px}.sanad-launch{left:12px}}
   `;
   document.head.appendChild(style);
+  const avatarSrc = new URL('sanad-avatar.png', document.baseURI).href;
   const launch = document.createElement('button');
-  launch.className = 'sanad-launch'; launch.type = 'button'; launch.textContent = 'سند ✦'; launch.setAttribute('aria-label','فتح مساعد سند');
+  launch.className = 'sanad-launch'; launch.type = 'button'; launch.innerHTML = `<img src="${avatarSrc}" alt=""><span>سند</span>`; launch.setAttribute('aria-label','فتح مساعد سند');
   const panel = document.createElement('section'); panel.className='sanad-panel'; panel.setAttribute('aria-label','محادثة سند'); panel.setAttribute('dir','rtl');
   panel.innerHTML = `
-    <div class="sanad-head"><div><strong>سند</strong><small>مساعد صحتنا</small></div><button type="button" id="sanadClose" aria-label="إغلاق">×</button></div>
-    <div class="sanad-notice">للتثقيف العام ومساعدة استخدام التطبيق فقط. لا يشخّص الحالات ولا يصف الأدوية أو يغيّر الجرعات. لا تكتبي بيانات حساسة غير لازمة.</div>
-    <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند. أقدر أساعدك في فهم التطبيق ومعلومات صحية عامة، أو أفتح لك نموذج الموعد أو الدواء بعد تأكيدك.</div></div>
-    <div class="sanad-actions"><button type="button" id="sanadClear">مسح المحادثة</button><button type="button" id="sanadSpeak" disabled>استمع للرد</button><button type="button" id="sanadMic">تحدث</button></div>
-    <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا. الميكروفون يعمل فقط عند الضغط عليه.</div>
-    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب رسالتك إلى سند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
+    <div class="sanad-head"><img class="sanad-avatar" src="${avatarSrc}" alt="شعار صحتنا"><div><strong>سند</strong><small>مساعد صحتنا · موجود لمساعدتك</small></div><button type="button" id="sanadClose" aria-label="إغلاق">×</button></div>
+    <div class="sanad-notice">معلومات عامة ومساعدة في التطبيق فقط. لا يشخّص ولا يصف أو يغيّر العلاج. تجنّب مشاركة بيانات حساسة.</div>
+    <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش أقدر أساعدك فيه؟ أقدر أشرح لك معلومات صحية عامة أو أساعدك في استخدام صحتنا.</div></div>
+    <div class="sanad-quick" id="sanadQuick"><button type="button">كيف أضيف موعد؟</button><button type="button">كيف أضيف دواء؟</button><button type="button">معلومة صحية</button></div>
+    <div class="sanad-actions"><button type="button" id="sanadClear">محادثة جديدة</button><button type="button" id="sanadSpeak" disabled>🔊 استمع</button><button type="button" id="sanadMic">🎙️ تحدث</button></div>
+    <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
+    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
   let history=[], lastReply='', recognition=null, pendingAction=null;
@@ -70,6 +77,8 @@
     finally{panel.querySelector('#sanadSend').disabled=false;}
   }
   panel.querySelector('#sanadSend').addEventListener('click',send);
+  panel.querySelectorAll('#sanadQuick button').forEach(btn=>btn.addEventListener('click',()=>{input.value=btn.textContent;send();}));
+
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
   panel.querySelector('#sanadSpeak').addEventListener('click',()=>{
     if(!lastReply||!('speechSynthesis'in window))return;
