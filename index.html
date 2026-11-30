@@ -15585,49 +15585,12 @@
   }
 
   function handleLoginSubmit() {
-    const username = document.getElementById('loginUsername');
-    const password = document.getElementById('loginPassword');
-    const usernameError = document.getElementById('usernameError');
-    const passwordError = document.getElementById('passwordError');
-    const submitBtn = document.getElementById('loginSubmitBtn');
-    const textEl = submitBtn ? submitBtn.querySelector('.submit-text') : null;
-    if (!username || !password || !submitBtn) return;
-
-    username.classList.remove('error');
-    password.classList.remove('error');
-    usernameError?.classList.remove('show');
-    passwordError?.classList.remove('show');
-
-    const id = username.value.trim();
-    if (!/^\d{10}$/.test(id)) {
-      username.classList.add('error');
-      if (usernameError) { usernameError.textContent = 'أدخل رقم هوية مكوّن من 10 أرقام'; usernameError.classList.add('show'); }
-      return;
-    }
-    if (!password.value) {
-      password.classList.add('error');
-      if (passwordError) { passwordError.textContent = 'الرجاء إدخال كلمة المرور'; passwordError.classList.add('show'); }
-      return;
-    }
-
-    submitBtn.classList.add('loading');
-    submitBtn.disabled = true;
-    if (textEl) textEl.textContent = 'جاري تسجيل الدخول...';
-
-    if (id !== '1122334455' || password.value !== '12345') {
-      submitBtn.classList.remove('loading');
-      submitBtn.disabled = false;
-      if (textEl) textEl.textContent = 'تسجيل الدخول';
-      password.classList.add('error');
-      if (passwordError) { passwordError.textContent = 'رقم الهوية أو كلمة المرور غير صحيحة'; passwordError.classList.add('show'); }
-      return;
-    }
-
-    password.value = '';
-    username.value = '';
+    // Demo mode: no credentials required. Keep all other app code unchanged.
     try { sessionStorage.setItem('sehatna_logged_in', '1'); } catch (e) {}
     hideLoginScreen();
   }
+  const demoLoginForm = document.getElementById('loginForm');
+  if (demoLoginForm) demoLoginForm.addEventListener('submit', handleLoginSubmit);
   // Expose handler so the inline form submit can call it
   window.handleLoginSubmit = handleLoginSubmit;
 
