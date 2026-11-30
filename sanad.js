@@ -63,7 +63,9 @@
   }
   async function send(){
     const text=input.value.trim();if(!text)return;
-    if(!window.sehatnaSupabase || !window.sehatnaCloud?.isAuthenticated()){setStatus('سجّلي الدخول أولًا لاستخدام سند.');return;}
+    if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
+    const sendBtn=panel.querySelector('#sanadSend');
+    if(sendBtn.disabled)return;
     input.value='';addMessage(text,'user');history.push({role:'user',content:text});history=history.slice(-10);
     setStatus('سند يكتب الآن...');panel.querySelector('#sanadSend').disabled=true;
     try{
@@ -73,7 +75,7 @@
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
       panel.querySelector('#sanadSpeak').disabled=false;setStatus('الرد جاهز.');
       const action=classifyAction(text);if(action)askActionConfirmation(action);
-    }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند. تأكدي من نشر وظيفة sanad وإضافة مفتاح الخدمة في أسرار Supabase.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
+    }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند. تأكدي من تفعيل Anonymous Sign-ins ونشر وظيفة sanad وضبط GEMINI_API_KEY.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
     finally{panel.querySelector('#sanadSend').disabled=false;}
   }
   panel.querySelector('#sanadSend').addEventListener('click',send);
