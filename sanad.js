@@ -72,12 +72,19 @@
     else if(/بكرة|غد(?:اً)?|غدا/.test(t)){date=new Date(today);date.setDate(date.getDate()+1);}
     else {const dm=t.match(/(?:يوم\s*)?(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{4}))?/);if(dm){date=new Date(Number(dm[3]||today.getFullYear()),Number(dm[2])-1,Number(dm[1]));}}
     if(date)set('apptDate',date.toISOString().slice(0,10));
-    window.openModal?.('apptModal');
+    openAppModal('apptModal');
     addMessage('فتحت لك نموذج الموعد وعبّيت المعلومات اللي قدرت أستخرجها من كلامك. راجعها، وكمل أي بيانات ناقصة، وبعدها احفظ بنفسك.','assistant');
+  }
+  function openAppModal(id){
+    const modal=document.getElementById(id);
+    if(!modal)return false;
+    const opener=document.querySelector('[onclick*="openModal(\\''+id+'\\')"]');
+    if(opener){opener.click();return true;}
+    modal.classList.add('open');return true;
   }
   function executeAction(kind,text){
     if(kind==='appointment')fillAppointmentForm(text);
-    else if(kind==='medication'){window.openModal?.('medModal');addMessage('فتحت لك نموذج إضافة الدواء. عبّئ تفاصيل الدواء حسب الوصفة أو تعليمات الطبيب وراجعها قبل الحفظ.','assistant');}
+    else if(kind==='medication'){openAppModal('medModal');addMessage('فتحت لك نموذج إضافة الدواء. عبّئ تفاصيل الدواء حسب الوصفة أو تعليمات الطبيب وراجعها قبل الحفظ.','assistant');}
     else if(kind==='attendance')window.navigateToPage?.('appts');
     else if(kind==='dose')window.navigateToPage?.('meds');
   }
