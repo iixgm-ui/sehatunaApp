@@ -83,7 +83,7 @@
   function fillAppointmentFromText(text){
     const t=text||'';
     const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى|على الساعة)|[،.]|$)/);
-    const hospitalMatch=t.match(/(?:في\s+|ب\s+|بمستشفى\s*)?(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم|على الساعة)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في\s+|ب\s+|بمستشفى\s*)?(المستشفى|مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم|على الساعة)|[،.]|$)/);
     const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime'),owner=document.getElementById('apptOwner');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
     if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
@@ -98,8 +98,8 @@
     const explicit=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
     if(explicit){let yy=explicit[3]?Number(explicit[3]):d.getFullYear();if(yy<100)yy+=2000;d=new Date(yy,Number(explicit[2])-1,Number(explicit[1]));}
     if((wm||/بكرة|غدا|غداً|بعد بكرة|بعد غد/.test(t)||explicit)&&date)date.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const tm=t.match(/(?:الساعة|على الساعة|وقت)?\s*(\d{1,2})(?::(\d{2}))?\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)?|(\d{1,2}):(\d{2})/);
-    if(tm&&time){let hh=Number(tm[1]||tm[4]),mm=tm[2]||tm[5]||'00',period=tm[3]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
+    const tm=t.match(/(?:الساعة|على الساعة|وقت)\s*(\d{1,2})(?::(\d{2}))?\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)?|(\d{1,2})\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)|(\d{1,2}):(\d{2})/);
+    if(tm&&time){let hh=Number(tm[1]||tm[4]||tm[6]),mm=tm[2]||tm[7]||'00',period=tm[3]||tm[5]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
     return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
   }
   function fillMedicationFromText(text){
