@@ -44,70 +44,33 @@
   function closePanel(){panel.classList.remove('open');resetConversation();}
   launch.addEventListener('click',()=>{if(panel.classList.contains('open'))closePanel();else{panel.classList.add('open');input.focus();}});
   panel.querySelector('#sanadClose').addEventListener('click',closePanel);
-  const OWNER_NAMES={me:'سارة (أنا)',father:'الوالد (عبدالله)',bro:'أحمد (الأخ)',mother:'نورة (الوالدة)',daughter:'ليلى (الابنة)'};
-  const readStore=(key)=>{try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch(_){return []}};
-  const fmtDate=(value)=>{if(!value)return 'بدون تاريخ';try{return new Date(value+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}catch(_){return value}};
-  function answerLocalData(text){
-    const t=text.trim();
-    if(/(?:وش|ما|ايش|أيش|اعرض|عرض|اذكر|قولي).*(?:مواعيد|موعد)|(?:مواعيدي|موعدي)(?: اليوم| بكرة| غدا| هذا الأسبوع)?/i.test(t)){
-      const appts=readStore('sehatna_user_appts_v1');
-      const now=new Date();const today=now.toISOString().slice(0,10);
-      const dayFilter=/اليوم/.test(t)?today:/بكرة|غد/.test(t)?new Date(now.getTime()+86400000).toISOString().slice(0,10):null;
-      const list=appts.filter(a=>!dayFilter||a.date===dayFilter).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''));
-      if(!list.length){addMessage(dayFilter?'ما لقيت موعد مسجّل بهذا التاريخ في مواعيدك المضافة.':'ما لقيت مواعيد محفوظة في قائمة المواعيد المضافة.','assistant');return true;}
-      addMessage(list.slice(0,12).map(a=>'• '+(a.clinic||'عيادة غير محددة')+' — '+(a.hospital||'مستشفى غير محدد')+'\n'+fmtDate(a.date)+'، '+(a.time||'بدون وقت')+'\nلـ '+(a.ownerLabel||OWNER_NAMES[a.owner]||'غير محدد')).join('\n\n'),'assistant');return true;
-    }
-    if(/(?:وش|ما|ايش|أيش|اعرض|عرض|اذكر|قولي).*(?:أدوية|ادوية|دواء)|(?:أدويتي|ادويتي|الأدوية|الادوية)/i.test(t)){
-      const meds=readStore('sehatna_user_meds_v1');
-      if(!meds.length){addMessage('ما لقيت أدوية محفوظة في قائمة الأدوية المضافة.','assistant');return true;}
-      addMessage(meds.slice(0,15).map(m=>'• '+(m.name||'دواء')+' — '+(m.dose||'الجرعة غير مسجلة')+'\n'+(m.frequencyLabel||m.frequency||'التكرار غير مسجل')+(m.owner?'، لـ '+(OWNER_NAMES[m.owner]||m.owner):'')).join('\n\n'),'assistant');return true;
-    }
-    return false;
-  }
-  function openModalByTrigger(id){
-    const btn=[...document.querySelectorAll('button[onclick]')].find(b=>b.getAttribute('onclick')===`openModal('${id}')`);
-    if(btn){btn.click();return true;}
-    const modal=document.getElementById(id);if(modal){modal.classList.add('open');return true;}return false;
-  }
-  function toEnglishDigits(v){return String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));}
-  function parseDate(text){
-    const t=toEnglishDigits(text);const now=new Date();
-    if(/اليوم/.test(t))return now;
-    if(/بكرة|غد(?:ا|اً)?/.test(t)){const d=new Date(now);d.setDate(d.getDate()+1);return d;}
-    const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
-    for(const [name,w] of Object.entries(weekdays)){if(t.includes(name)){const d=new Date(now);let delta=(w-d.getDay()+7)%7;if(delta===0)delta=7;d.setDate(d.getDate()+delta);return d;}}
-    const m=t.match(/(\\d{1,2})[\\/\\-](\\d{1,2})(?:[\\/\\-](\\d{4}))?/);
-    if(m){const d=new Date(Number(m[3]||now.getFullYear()),Number(m[2])-1,Number(m[1]));if(!isNaN(d))return d;}
+  function classifyAction(text){
+    const t=text.toLowerCase();
+    if(/موعد جديد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
+    if(/أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
+    if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return 'attendance';
+    if(/تأكيد الجرعة|أخذت الجرعة|اخذت الجرعة|تأجيل الجرعة/.test(t))return 'dose';
     return null;
   }
-  function parseTime(text){
-    const t=toEnglishDigits(text);const m=t.match(/(?:الساعة\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(صباح(?:اً)?|ص|مساء(?:ً)?|م|ظهر(?:اً)?|عصر|ليل)?/);
-    if(!m||!/(الساعة|صباح|ص|مساء|م|ظهر|عصر|ليل|:\\d{2})/.test(t))return '';
-    let h=Number(m[1]),min=m[2]||'00',p=m[3]||'';
-    if(/مساء|م|عصر|ليل/.test(p)&&h<12)h+=12;if(/صباح|ص/.test(p)&&h===12)h=0;
-    if(h>23)return '';return String(h).padStart(2,'0')+':'+min;
-  }
-  function fillAppointment(text){
-    openModalByTrigger('apptModal');
-    const t=toEnglishDigits(text);
-    const set=(id,v)=>{const e=document.getElementById(id);if(e&&v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}};
-    const clinic=t.match(/(?:عيادة|قسم)\\s*([^،.]+?)(?=\\s*(?:يوم|بكرة|غد|اليوم|الساعة|وقت)|[،.]|$)/);
-    const hospital=t.match(/(?:بمستشفى|مستشفى)\\s*([^،.]+?)(?=\\s*(?:يوم|بكرة|غد|اليوم|الساعة|عيادة|قسم)|[،.]|$)/);
-    if(clinic)set('apptClinic',clinic[1].trim());if(hospital)set('apptHospital',hospital[1].trim());
-    const date=parseDate(t);if(date)set('apptDate',date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0'));
-    const time=parseTime(t);if(time)set('apptTime',time);
-    addMessage('فتحت نموذج الموعد وعبّيت المعلومات اللي فهمتها من طلبك. راجعها، وعدّل أي شيء ناقص أو غير صحيح، ثم احفظ بنفسك.','assistant');
-  }
-  function handleLocalAction(text){
-    if(answerLocalData(text))return true;
-    if(/(?:أضف|اضيف|إضافة|اضافة|احجز|حجز|سجل|تسجيل).{0,24}(?:موعد)|(?:موعد).{0,16}(?:جديد|بكرة|غد|اليوم|الأربعاء|الاربعاء|الخميس|الثلاثاء|الاثنين|السبت|الأحد|الجمعة)|(?:افتح|فتح).{0,12}نموذج.{0,12}موعد/i.test(text)){fillAppointment(text);return true;}
-    if(/(?:أضف|اضيف|إضافة|اضافة|سجل|تسجيل).{0,20}دواء|دواء.{0,12}(?:جديد|أضف|اضيف)/i.test(text)){
-      openModalByTrigger('medModal');addMessage('فتحت نموذج إضافة الدواء. اكتبي بيانات الدواء كما هي في الوصفة أو تعليمات الطبيب، وراجعيها قبل الحفظ.','assistant');return true;
-    }
-    return false;
+  function askActionConfirmation(kind){
+    pendingAction=kind;
+    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
+    const wrap=document.createElement('div');wrap.className='sanad-confirm';
+    const yes=document.createElement('button');yes.textContent='تأكيد';
+    const no=document.createElement('button');no.textContent='إلغاء';
+    yes.addEventListener('click',()=>{
+      if(kind==='appointment' && typeof window.openModal==='function')window.openModal('apptModal');
+      else if(kind==='medication' && typeof window.openModal==='function')window.openModal('medModal');
+      else if(kind==='attendance' && typeof window.navigateToPage==='function')window.navigateToPage('appts');
+      else if(kind==='dose' && typeof window.navigateToPage==='function')window.navigateToPage('meds');
+      wrap.remove();pendingAction=null;addMessage('تم فتح القسم المطلوب. راجعي البيانات بنفسك وأكّدي الحفظ من النموذج.','assistant');
+    });
+    no.addEventListener('click',()=>{wrap.remove();pendingAction=null;addMessage('تمام، لم أنفّذ أي تغيير.','assistant');});
+    wrap.append(yes,no);messagesEl.appendChild(wrap);messagesEl.scrollTop=messagesEl.scrollHeight;
+    addMessage(`هل تريدين مني ${labels[kind]}؟ لن يتم حفظ أي شيء قبل مراجعتك وتأكيدك داخل التطبيق.`,'assistant');
   }
   async function send(){
-    const text=input.value.trim();if(!text)return;\n    if(handleLocalAction(text)){input.value='';addMessage(text,'user');return;}
+    const text=input.value.trim();if(!text)return;
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
     const sendBtn=panel.querySelector('#sanadSend');
     if(sendBtn.disabled)return;
