@@ -163,8 +163,24 @@
     const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة)/.test(t);
     const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع)/.test(t);
     const allQ=appt&&/(مواعيدي|موعدي|مواعيد|موعد|جدول|اعرض|عطني|اذكر|وش|ايش|القادم|القادمة|الجاي|الجايه|كل)/.test(t);
+    // Explicit person filter: never mix appointments belonging to other family members.
+    const ownerFilter = (() => {
+      if(/عبدالله|الوالد|أبوي|ابوي|ابي|أبي|والدي/.test(t)) return 'father';
+      if(/أحمد|احمد|الأخ|اخوي|أخوي/.test(t)) return 'bro';
+      if(/نورة|الوالدة|أمي|امي|والدتي/.test(t)) return 'mother';
+      if(/ليلى|الابنة|بنتي/.test(t)) return 'daughter';
+      if(/سارة|أنا|لي أنا|نفسي/.test(t)) return 'me';
+      return null;
+    })();
+    function belongsTo(x,key){
+      const owner=String(x.owner||'').toLowerCase();
+      const label=String(x.ownerLabel||'').replace(/[()]/g,' ').toLowerCase();
+      const patterns={father:/father|عبدالله|الوالد/,bro:/bro|أحمد|احمد|الأخ/,mother:/mother|نورة|الوالدة/,daughter:/daughter|ليلى|الابنة/,me:/^me$|سارة|أنا/};
+      return owner===key || (patterns[key]&&patterns[key].test(label));
+    }
     if(appt&&(todayQ||weekQ||allQ)){
       let arr=list.filter(x=>!x.isPast);
+      if(ownerFilter)arr=arr.filter(x=>belongsTo(x,ownerFilter));
       if(todayQ)arr=arr.filter(x=>x.date===today);
       if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
       arr.sort((x,y)=>x.date.localeCompare(y.date));
