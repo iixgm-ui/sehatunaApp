@@ -48,6 +48,10 @@
     const t=text.toLowerCase();
     if(/موعد جديد|أضف موعد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
     if(/أضف دواء|أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
+    if(/(?:أضف|إضافة|رفع|سجل).*(?:ملف|تقرير|تحليل|أشعة|وصفة)|(?:ملف|تقرير|تحليل|أشعة|وصفة).*(?:جديد|أضف|إضافة)/.test(t))return 'file';
+    if(/أضف مريض|إضافة مريض|مريض جديد|أضيف فرد|إضافة فرد|أضف شخص/.test(t))return 'patient';
+    if(/ملخص بعد الموعد|تسجيل ملخص الموعد|ملاحظات بعد الموعد/.test(t))return 'afterAppointment';
+    if(/تعديل الموعد|غير موعد|غيّر موعد|أجل موعد|تأجيل موعد|أعد جدولة/.test(t))return 'reschedule';
     if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return 'attendance';
     if(/تأكيد الجرعة|أخذت الجرعة|اخذت الجرعة|تأجيل الجرعة/.test(t))return 'dose';
     return null;
@@ -84,7 +88,7 @@
   }
   function askActionConfirmation(kind, sourceText){
     pendingAction=kind;pendingActionText=sourceText||'';
-    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
+    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',file:'فتح نموذج إضافة ملف طبي',patient:'فتح نموذج إضافة مريض',afterAppointment:'فتح ملخص ما بعد الموعد',reschedule:'فتح نموذج تعديل الموعد',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
     const wrap=document.createElement('div');wrap.className='sanad-confirm';
     const yes=document.createElement('button');yes.textContent='تأكيد';
     const no=document.createElement('button');no.textContent='إلغاء';
@@ -92,6 +96,10 @@
       let opened=false;
       if(kind==='appointment' && typeof window.openModal==='function'){['apptHospital','apptClinic','apptDoctor','apptDate','apptTime','apptEscortName'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('apptOwner');if(own)own.value='me';const escort=document.getElementById('apptEscortNeeded');if(escort)escort.value='no';window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت الحقول اللي ذكرتيها فقط'+(parsed.clinic?' (العيادة: '+parsed.clinic+')':'')+(parsed.date?' (التاريخ: '+fmtDate(parsed.date)+')':'')+(parsed.time?' (الوقت: '+parsed.time+')':'')+'. راجعي كل التفاصيل، ولا تحفظين إلا بعد ما تتأكدين إنها صحيحة.','assistant');}
       else if(kind==='medication' && typeof window.openModal==='function'){['medName','medDose','medInstructions','medDuration'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('medOwner');if(own)own.value='me';window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('عبّيت فقط المعلومات اللي ذكرتيها. راجعي الاسم والجرعة وباقي التفاصيل قبل الحفظ، ولا أستنتج تعليمات دوائية من عندي.','assistant');}
+      else if(kind==='file' && typeof window.openModal==='function'){window.openModal('fileModal');opened=true;}
+      else if(kind==='patient' && typeof window.openModal==='function'){window.openModal('addPatientModal');opened=true;}
+      else if(kind==='afterAppointment' && typeof window.openAfterAppointmentModal==='function'){window.openAfterAppointmentModal();opened=true;}
+      else if(kind==='reschedule' && typeof window.openModal==='function'){window.openModal('rescheduleModal');opened=true;}
       else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
       else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
       wrap.remove();pendingAction=null;
