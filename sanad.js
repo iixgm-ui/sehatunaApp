@@ -56,9 +56,9 @@
     const t=text||'';
     const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى)|[،.]|$)/);
     const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s*(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
-    const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime');
+    const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime'),owner=document.getElementById('apptOwner');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
-    if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
+    if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();\n    const who=t.match(/(?:ل|حق)\\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|أختي|أخت|بنتي|الابنة)/);if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','أختي':'bro','أخت':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
     const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
     let targetDay=null;
     const wm=t.match(/(?:يوم\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
@@ -75,10 +75,10 @@
     return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
   }
   function fillMedicationFromText(text){
-    const t=text||'', name=document.getElementById('medName'), dose=document.getElementById('medDose');
+    const t=text||'', name=document.getElementById('medName'), dose=document.getElementById('medDose'), owner=document.getElementById('medOwner');
     const nm=t.match(/(?:دواء|علاج)\s+([^،.]+?)(?=\s+(?:جرعة|بتركيز)|[،.]|$)/);
     const ds=t.match(/(?:جرعة|بتركيز)\s*([^،.]+?)(?=\s+(?:مرات|مرة|يومياً|يوميًا|بعد الأكل|قبل الأكل)|[،.]|$)/);
-    if(nm&&name)name.value=nm[1].trim();if(ds&&dose)dose.value=ds[1].trim();
+    if(nm&&name)name.value=nm[1].trim();if(ds&&dose)dose.value=ds[1].trim();\n    const who=t.match(/(?:ل|حق)\\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|أختي|أخت|بنتي|الابنة)/);if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','أختي':'sister','أخت':'sister','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
   }
   function askActionConfirmation(kind, sourceText){
     pendingAction=kind;pendingActionText=sourceText||'';
@@ -103,18 +103,30 @@
   function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
   function localAnswer(text){
     const t=text.toLowerCase();
+    const appts=readLocal('sehatna_user_appts_v1');
+    const meds=readLocal('sehatna_user_meds_v1');
+    const reports=readLocal('sehatna_user_reports_v1');
+    const prefs=readLocal('sehatna_user_prefs_v1');
     if(/مواعيدي اليوم|المواعيد اليوم|موعد اليوم/.test(t)){
       const today=new Date().toLocaleDateString('en-CA');
-      const arr=readLocal('sehatna_user_appts_v1').filter(a=>a.date===today);
-      return arr.length?'مواعيدك اليوم:\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')).join('\n'):'ما عندك مواعيد مسجلة لليوم في المواعيد المحفوظة.';
+      const arr=appts.filter(a=>a.date===today&&!a.isPast);
+      return arr.length?'مواعيدك اليوم:\\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')+(a.doctor?'، د. '+a.doctor:'')).join('\\n'):'ما عندك مواعيد مسجلة لليوم في بيانات التطبيق.';
     }
-    if(/مواعيدي|كل المواعيد|المواعيد القادمة/.test(t)){
-      const arr=readLocal('sehatna_user_appts_v1').filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
-      return arr.length?'مواعيدك المسجلة:\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')).join('\n'):'ما لقيت مواعيد محفوظة محليًا.';
+    if(/مواعيدي|كل المواعيد|المواعيد القادمة|جدول مواعيدي/.test(t)){
+      const arr=appts.filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+      return arr.length?'مواعيدك المسجلة:\\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')+(a.ownerLabel?'، لـ '+a.ownerLabel:'')).join('\\n'):'ما لقيت مواعيد قادمة محفوظة.';
     }
-    if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية/.test(t)){
-      const arr=readLocal('sehatna_user_meds_v1');
-      return arr.length?'الأدوية المسجلة:\n'+arr.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مضافة محليًا.';
+    if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية|وش الأدوية|ايش أدويتي/.test(t)){
+      return meds.length?'الأدوية المسجلة عندك:\\n'+meds.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')+(m.ownerLabel?'، لـ '+m.ownerLabel:'')).join('\\n'):'ما لقيت أدوية مضافة في التطبيق.';
+    }
+    if(/ملفاتي الطبية|تقاريري|التحاليل|الأشعة|الوصفات|الملفات الطبية/.test(t)){
+      return reports.length?'الملفات الطبية المسجلة:\\n'+reports.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\\n'):'ما لقيت ملفات طبية مسجلة.';
+    }
+    if(/بياناتي|معلومات حسابي|اسمي في التطبيق/.test(t)){
+      return prefs&&prefs.name?'اسمك المسجل: '+prefs.name+(prefs.phone?'\\nرقم التواصل المسجل: '+prefs.phone:''):'ما لقيت بيانات اسم محفوظة في إعدادات التطبيق.';
+    }
+    if(/وش عندي|بيانات التطبيق|وش محفوظ|ايش محفوظ|معلوماتي الصحية/.test(t)){
+      return 'أقدر أطلع لك البيانات المحفوظة محليًا مثل المواعيد والأدوية والملفات الطبية. حددي وش تبين أقرأه لك عشان ما أعرض بيانات حساسة بدون طلب.';
     }
     return null;
   }
