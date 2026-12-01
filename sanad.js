@@ -151,62 +151,29 @@
   function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(_){return []}}
   function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
   function localAnswer(text){
-    const t=text.toLowerCase().replace(/[؟?]/g,'').trim();
-    const appts=readLocal('sehatna_user_appts_v1');
-    const meds=readLocal('sehatna_user_meds_v1');
-    const reports=readLocal('sehatna_user_reports_v1');
-    const prefs=readLocal('sehatna_user_prefs_v1');
-    const today=new Date();const todayKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
-    const arabicMonths={'يناير':1,'فبراير':2,'مارس':3,'أبريل':4,'ابريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'أغسطس':8,'اغسطس':8,'سبتمبر':9,'أكتوبر':10,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
-    function normalizeDate(raw){
-      if(!raw)return '';
-      let m=String(raw).match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
-      m=String(raw).match(/(\\d{1,2})[-\\/](\\d{1,2})[-\\/](\\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
-      m=String(raw).match(/(\\d{1,2})\\s+([\\u0600-\\u06FF]+)\\s+(\\d{4})/);if(m&&arabicMonths[m[2]])return m[3]+'-'+String(arabicMonths[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');
-      if(String(raw).includes('اليوم'))return todayKey;
-      if(/غدا|غداً/.test(raw)){const d=new Date(today);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-      return '';
+    const t=String(text||'').toLowerCase().replace(/[؟?!.،]/g,' ').replace(/\s+/g,' ').trim();
+    const appts=readLocal('sehatna_user_appts_v1')||[], meds=readLocal('sehatna_user_meds_v1')||[], reports=readLocal('sehatna_user_reports_v1')||[], prefs=readLocal('sehatna_user_prefs_v1')||{};
+    const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    const months={'يناير':1,'فبراير':2,'مارس':3,'أبريل':4,'ابريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'أغسطس':8,'اغسطس':8,'سبتمبر':9,'أكتوبر':10,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
+    function dateISO(v){if(!v)return '';let s=String(v).trim(),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا|غداً/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
+    function dateLabel(iso){if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(y,m-1,d));}
+    const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
+    const combined=[...appts,...dom];const seen=new Set();
+    const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim()})).filter(x=>{const key=[x.date,x.clinic,x.time,x.ownerLabel||''].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
+    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة)/.test(t);
+    const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع)/.test(t);
+    const allQ=appt&&/(مواعيدي|موعدي|مواعيد|موعد|جدول|اعرض|عطني|اذكر|وش|ايش|القادم|القادمة|الجاي|الجايه|كل)/.test(t);
+    if(appt&&(todayQ||weekQ||allQ)){
+      let arr=list.filter(x=>!x.isPast);
+      if(todayQ)arr=arr.filter(x=>x.date===today);
+      if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
+      arr.sort((x,y)=>x.date.localeCompare(y.date));
+      if(!arr.length)return todayQ?'ما عندك مواعيد اليوم مكتملة البيانات.':weekQ?'ما عندك مواعيد مكتملة البيانات خلال هذا الأسبوع.':'ما لقيت مواعيد قادمة مكتملة البيانات.';
+      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
-    function displayDate(iso){
-      const [y,m,d]=iso.split('-').map(Number);const dt=new Date(y,m-1,d);
-      return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt);
-    }
-    function validAppt(a){
-      const date=normalizeDate(a.date||a.dateText||a.dateLabel||'');
-      const clinic=String(a.clinic||a.title||'').trim();
-      const time=String(a.time||'').trim();
-      return !!date&&!!clinic&&!/^موعد$|^عيادة$|^غير محدد$/i.test(clinic)&&!!time;
-    }
-    const isTodayQuery=/(?:وش|ايش|ما|اعرض|عطني|اذكر|عندي|فيه)?\s*(?:مواعيدي|المواعيد|موعدي|موعد)\s*(?:اليوم|حق اليوم|لهذا اليوم)|(?:وش|ايش)\s*(?:عندي|عندنا)\s*(?:اليوم).*(?:موعد|مواعيد)/.test(t);
-    const isApptQuery=/(?:مواعيدي|المواعيد|موعدي|موعد)\s*(?:القادمة|الجاي|الجايه|القادم)|(?:اعرض|عطني|اذكر|وش|ايش).*(?:مواعيد|موعد)|(?:جدول|قائمة)\s*(?:المواعيد|مواعيدي)/.test(t);
-    function domAppointments(){
-      return [...document.querySelectorAll('.item-card[data-appt-id]')].map(card=>{
-        const dateText=card.querySelector('.date-pill')?.textContent.trim()||'';
-        let date=normalizeDate(dateText);
-        return {id:card.dataset.apptId,clinic:card.querySelector('.card-title')?.textContent.trim()||'موعد',doctor:card.querySelector('.card-sub')?.textContent.trim()||'',time:card.querySelector('.time-pill')?.textContent.trim()||'',date,dateText,ownerLabel:card.querySelector('.person-tag')?.textContent.trim()||'',isPast:false};
-      });
-    }
-    const allAppts=[...appts,...domAppointments()].filter((a,i,arr)=>arr.findIndex(x=>x.id===a.id)===i).map(a=>({...a,date:normalizeDate(a.date||a.dateText||''),clinic:String(a.clinic||a.title||'').trim(),time:String(a.time||'').trim()})).filter(validAppt);
-    if(isTodayQuery){
-      const arr=allAppts.filter(a=>(a.date===todayKey||a.dateText?.includes('اليوم'))&&!a.isPast);
-      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيد اليوم',items:arr.map(a=>({...a,dateLabel:displayDate(a.date)}))}):'ما عندك مواعيد اليوم ظاهرة أو محفوظة في التطبيق.';
-    }
-    if(isApptQuery){
-      const arr=allAppts.filter(a=>!a.isPast).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999'));
-      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيدك القادمة',items:arr.map(a=>({...a,dateLabel:displayDate(a.date)}))}):'ما لقيت مواعيد قادمة ظاهرة أو محفوظة.';
-    }
-    if(/(?:وش|ايش|اعرض|عطني|اذكر)?\s*(?:أدويتي|ادويتي|الأدوية|الادوية|دواءاتي|قائمة الأدوية|وش الأدوية)/.test(t)){
-      return meds.length?'الأدوية المسجلة عندك:\\n'+meds.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')+(m.ownerLabel?'، لـ '+m.ownerLabel:'')).join('\\n'):'ما لقيت أدوية محفوظة في بيانات التطبيق.';
-    }
-    if(/ملفاتي الطبية|تقاريري|التحاليل|الأشعة|الوصفات|الملفات الطبية/.test(t)){
-      return reports.length?'الملفات الطبية المسجلة:\\n'+reports.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\\n'):'ما لقيت ملفات طبية مسجلة.';
-    }
-    if(/بياناتي|معلومات حسابي|اسمي في التطبيق/.test(t)){
-      return prefs&&prefs.name?'اسمك المسجل: '+prefs.name+(prefs.phone?'\\nرقم التواصل المسجل: '+prefs.phone:''):'ما لقيت بيانات اسم محفوظة في إعدادات التطبيق.';
-    }
-    if(/وش عندي|بيانات التطبيق|وش محفوظ|ايش محفوظ|معلوماتي الصحية/.test(t)){
-      return 'أقدر أقرأ المواعيد والأدوية المحفوظة أو الظاهرة في الصفحة. قولي مثلًا: «وش مواعيدي اليوم؟» أو «اعرض أدويتي».';
-    }
+    if(/(ادويه|أدوية|ادويتي|أدويتي|دواءاتي|الدواء|الادوية|الأدوية|حبوب)/.test(t))return meds.filter(m=>m&&m.name).length?'الأدوية المسجلة عندك:\n'+meds.filter(m=>m&&m.name).map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';
+    if(/(ملف|تقارير|تحاليل|أشعة|وصفات|الملفات الطبية)/.test(t))return reports.length?'الملفات الطبية المسجلة:\n'+reports.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';
+    if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;
   }
   async function send(){
