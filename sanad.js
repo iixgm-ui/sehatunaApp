@@ -98,22 +98,43 @@
     wrap.append(yes,no);messagesEl.appendChild(wrap);messagesEl.scrollTop=messagesEl.scrollHeight;
     addMessage(`هل تريدين مني ${labels[kind]}؟ لن يتم حفظ أي شيء قبل مراجعتك وتأكيدك داخل التطبيق.`,'assistant');
   }
+  function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(_){return []}}
+  function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
+  function localAnswer(text){
+    const t=text.toLowerCase();
+    if(/مواعيدي اليوم|المواعيد اليوم|موعد اليوم/.test(t)){
+      const today=new Date().toLocaleDateString('en-CA');
+      const arr=readLocal('sehatna_user_appts_v1').filter(a=>a.date===today);
+      return arr.length?'مواعيدك اليوم:\\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')).join('\\n'):'ما عندك مواعيد مسجلة لليوم في المواعيد المحفوظة.';
+    }
+    if(/مواعيدي|كل المواعيد|المواعيد القادمة/.test(t)){
+      const arr=readLocal('sehatna_user_appts_v1').filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+      return arr.length?'مواعيدك المسجلة:\\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')).join('\\n'):'ما لقيت مواعيد محفوظة محليًا.';
+    }
+    if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية/.test(t)){
+      const arr=readLocal('sehatna_user_meds_v1');
+      return arr.length?'الأدوية المسجلة:\\n'+arr.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مضافة محليًا.';
+    }
+    return null;
+  }
   async function send(){
     const text=input.value.trim();if(!text)return;
+    const sendBtn=panel.querySelector('#sanadSend');if(sendBtn.disabled)return;
+    input.value='';addMessage(text,'user');
+    const local=localAnswer(text);
+    if(local){addMessage(local,'assistant');history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);setStatus('تمت قراءة بيانات التطبيق.');return;}
+    const action=classifyAction(text);
+    if(action){askActionConfirmation(action,text);setStatus('بانتظار تأكيدك.');return;}
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
-    const sendBtn=panel.querySelector('#sanadSend');
-    if(sendBtn.disabled)return;
-    input.value='';addMessage(text,'user');history.push({role:'user',content:text});history=history.slice(-10);
-    setStatus('سند يكتب الآن...');panel.querySelector('#sanadSend').disabled=true;
+    history.push({role:'user',content:text});history=history.slice(-10);setStatus('سند يكتب الآن...');sendBtn.disabled=true;
     try{
       const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{messages:history}});
       if(error)throw error;
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
       panel.querySelector('#sanadSpeak').disabled=false;setStatus('الرد جاهز.');
-      const action=classifyAction(text);if(action)askActionConfirmation(action,text);
-    }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند. تأكدي من تفعيل Anonymous Sign-ins ونشر وظيفة sanad وضبط GEMINI_API_KEY.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
-    finally{panel.querySelector('#sanadSend').disabled=false;}
+    }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند الآن. جربي مرة ثانية أو استخدمي أزرار التطبيق.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
+    finally{sendBtn.disabled=false;}
   }
   panel.querySelector('#sanadSend').addEventListener('click',send);
   panel.querySelectorAll('#sanadQuick button').forEach(btn=>btn.addEventListener('click',()=>{input.value=btn.textContent;send();}));
