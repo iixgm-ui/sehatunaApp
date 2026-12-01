@@ -207,7 +207,7 @@
       const medOwner=ownerFilter||lastApptOwner;
       let valid=meds.filter(m=>m&&m.name);
       if(medOwner){const aliases=(people[medOwner]||[]).map(norm);valid=valid.filter(m=>String(m.owner||m.patientId||'').toLowerCase()===medOwner||aliases.some(a=>norm(m.ownerLabel||m.ownerName||m.patientName||'').includes(a)));}
-      return valid.length?'الأدوية المسجلة'+(medOwner?' لـ '+(people[medOwner]?.[0]||''):'')+':\\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مسجلة'+(medOwner?' للشخص المحدد':'')+' في التطبيق.';
+      return valid.length?'الأدوية المسجلة'+(medOwner?' لـ '+(people[medOwner]?.[0]||''):'')+':\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة'+(medOwner?' للشخص المحدد':'')+' في التطبيق.';
     }
     if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';}
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
