@@ -55,7 +55,7 @@
   function fillAppointmentFromText(text){
     const t=text||'';
     const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى)|[،.]|$)/);
-    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s+(مستشفى|مجمع|مركز)?\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\\s*(مستشفى|مجمع|مركز)\\s*([^،.]+?)(?=\\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$);
     const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
     if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
