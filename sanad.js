@@ -54,30 +54,30 @@
   }
   function fillAppointmentFromText(text){
     const t=text||'';
-    const clinicMatch=t.match(/(?:عيادة|قسم)\\s+([^،.]+?)(?=\\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى)|[،.]|$)/);
-    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\\s+(مستشفى|مجمع|مركز)?\\s*([^،.]+?)(?=\\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
+    const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s+(مستشفى|مجمع|مركز)?\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
     const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
     if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
     const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
     let targetDay=null;
-    const wm=t.match(/(?:يوم\\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
+    const wm=t.match(/(?:يوم\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
     if(wm)targetDay=weekdays[wm[1]];
     const base=new Date();let d=new Date(base.getFullYear(),base.getMonth(),base.getDate());
     if(/بكرة|غدا|غداً/.test(t))d.setDate(d.getDate()+1);
     else if(/بعد بكرة|بعد غد/.test(t))d.setDate(d.getDate()+2);
     else if(targetDay!==null){let n=(targetDay-d.getDay()+7)%7;if(n===0)n=7;d.setDate(d.getDate()+n);}
-    const explicit=t.match(/(\\d{1,2})[\\/\\-](\\d{1,2})(?:[\\/\\-](\\d{2,4}))?/);
+    const explicit=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
     if(explicit){let yy=explicit[3]?Number(explicit[3]):d.getFullYear();if(yy<100)yy+=2000;d=new Date(yy,Number(explicit[2])-1,Number(explicit[1]));}
     if((wm||/بكرة|غدا|غداً|بعد بكرة|بعد غد/.test(t)||explicit)&&date)date.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const tm=t.match(/(?:الساعة\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(صباح|الصباح|مساء|المساء|ظهر|الظهر)?/);
+    const tm=t.match(/(?:الساعة\s*)?(\d{1,2})(?::(\d{2}))?\s*(صباح|الصباح|مساء|المساء|ظهر|الظهر)?/);
     if(tm&&time){let hh=Number(tm[1]),mm=tm[2]||'00',period=tm[3]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
     return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
   }
   function fillMedicationFromText(text){
     const t=text||'', name=document.getElementById('medName'), dose=document.getElementById('medDose');
-    const nm=t.match(/(?:دواء|علاج)\\s+([^،.]+?)(?=\\s+(?:جرعة|بتركيز)|[،.]|$)/);
-    const ds=t.match(/(?:جرعة|بتركيز)\\s*([^،.]+?)(?=\\s+(?:مرات|مرة|يومياً|يوميًا|بعد الأكل|قبل الأكل)|[،.]|$)/);
+    const nm=t.match(/(?:دواء|علاج)\s+([^،.]+?)(?=\s+(?:جرعة|بتركيز)|[،.]|$)/);
+    const ds=t.match(/(?:جرعة|بتركيز)\s*([^،.]+?)(?=\s+(?:مرات|مرة|يومياً|يوميًا|بعد الأكل|قبل الأكل)|[،.]|$)/);
     if(nm&&name)name.value=nm[1].trim();if(ds&&dose)dose.value=ds[1].trim();
   }
   function askActionConfirmation(kind, sourceText){
@@ -106,15 +106,15 @@
     if(/مواعيدي اليوم|المواعيد اليوم|موعد اليوم/.test(t)){
       const today=new Date().toLocaleDateString('en-CA');
       const arr=readLocal('sehatna_user_appts_v1').filter(a=>a.date===today);
-      return arr.length?'مواعيدك اليوم:\\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')).join('\\n'):'ما عندك مواعيد مسجلة لليوم في المواعيد المحفوظة.';
+      return arr.length?'مواعيدك اليوم:\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')).join('\n'):'ما عندك مواعيد مسجلة لليوم في المواعيد المحفوظة.';
     }
     if(/مواعيدي|كل المواعيد|المواعيد القادمة/.test(t)){
       const arr=readLocal('sehatna_user_appts_v1').filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
-      return arr.length?'مواعيدك المسجلة:\\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')).join('\\n'):'ما لقيت مواعيد محفوظة محليًا.';
+      return arr.length?'مواعيدك المسجلة:\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')).join('\n'):'ما لقيت مواعيد محفوظة محليًا.';
     }
     if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية/.test(t)){
       const arr=readLocal('sehatna_user_meds_v1');
-      return arr.length?'الأدوية المسجلة:\\n'+arr.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مضافة محليًا.';
+      return arr.length?'الأدوية المسجلة:\n'+arr.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مضافة محليًا.';
     }
     return null;
   }
