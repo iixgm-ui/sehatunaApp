@@ -184,7 +184,10 @@
       if(todayQ)arr=arr.filter(x=>x.date===today);
       if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
       arr.sort((x,y)=>x.date.localeCompare(y.date));
-      if(!arr.length)return todayQ?'ما عندك مواعيد اليوم مكتملة البيانات.':weekQ?'ما عندك مواعيد مكتملة البيانات خلال هذا الأسبوع.':'ما لقيت مواعيد قادمة مكتملة البيانات.';
+      if(!arr.length){const person=ownerFilter==='father'?'عبدالله':ownerFilter==='bro'?'أحمد':ownerFilter==='mother'?'نورة':ownerFilter==='daughter'?'ليلى':ownerFilter==='me'?'سارة':'';
+        const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':'قادمة';
+        return person?'ما فيه مواعيد لـ'+person+' '+period+' ضمن المواعيد المسجلة.':todayQ?'ما عندك مواعيد اليوم مكتملة البيانات.':weekQ?'ما عندك مواعيد مكتملة البيانات خلال هذا الأسبوع.':'ما لقيت مواعيد قادمة مكتملة البيانات.';
+      }
       return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
     if(/(ادويه|أدوية|ادويتي|أدويتي|دواءاتي|الدواء|الادوية|الأدوية|حبوب)/.test(t))return meds.filter(m=>m&&m.name).length?'الأدوية المسجلة عندك:\n'+meds.filter(m=>m&&m.name).map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';
