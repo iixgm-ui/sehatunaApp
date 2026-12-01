@@ -23,9 +23,9 @@
   panel.innerHTML = `
     <div class="sanad-head"><img class="sanad-avatar" src="${avatarSrc}" alt="شعار صحتنا"><div><strong>سند</strong><small>مساعد صحتنا · موجود لمساعدتك</small></div><button type="button" id="sanadClose" aria-label="إغلاق">×</button></div>
     <div class="sanad-notice">معلومات عامة ومساعدة في التطبيق فقط. لا يشخّص ولا يصف أو يغيّر العلاج. تجنّب مشاركة بيانات حساسة.</div>
-    <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش أقدر أساعدك فيه؟ أقدر أشرح لك معلومات صحية عامة أو أساعدك في استخدام صحتنا.</div></div>
-    <div class="sanad-quick" id="sanadQuick"><button type="button">كيف أضيف موعد؟</button><button type="button">كيف أضيف دواء؟</button><button type="button">معلومة صحية</button></div>
-    <div class="sanad-actions"><button type="button" id="sanadClear">محادثة جديدة</button><button type="button" id="sanadSpeak" disabled>🔊 استمع</button><button type="button" id="sanadMic">🎙️ تحدث</button></div>
+    <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.</div></div>
+    <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي اليوم</button><button type="button">أدويتي</button><button type="button">أضف موعد</button></div>
+    <div class="sanad-actions"><button type="button" id="sanadSpeak" disabled>🔊 الصوت</button><button type="button" id="sanadMic">🎙️ إملاء صوتي</button></div>
     <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
@@ -33,9 +33,17 @@
   let history=[], lastReply='', recognition=null, pendingAction=null;
   const addMessage=(text,role)=>{const el=document.createElement('div');el.className='sanad-msg '+role;el.textContent=text;messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;return el;};
   const setStatus=t=>{status.textContent=t;};
-  launch.addEventListener('click',()=>{panel.classList.toggle('open');if(panel.classList.contains('open'))input.focus();});
-  panel.querySelector('#sanadClose').addEventListener('click',()=>panel.classList.remove('open'));
-  panel.querySelector('#sanadClear').addEventListener('click',()=>{history=[];pendingAction=null;messagesEl.innerHTML='';addMessage('بدأنا محادثة جديدة. كيف أساعدك؟','assistant');lastReply='';panel.querySelector('#sanadSpeak').disabled=true;setStatus('تم مسح المحادثة من هذه الصفحة. لا تُحفظ المحادثات على الخادم.');});
+  function resetConversation(){
+    history=[];pendingAction=null;lastReply='';
+    messagesEl.innerHTML='';
+    addMessage('هلا، أنا سند 🌿\\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.','assistant');
+    panel.querySelector('#sanadSpeak').disabled=true;
+    input.value='';
+    setStatus('اكتب لي وش تحتاج.');
+  }
+  function closePanel(){panel.classList.remove('open');resetConversation();}
+  launch.addEventListener('click',()=>{if(panel.classList.contains('open'))closePanel();else{panel.classList.add('open');input.focus();}});
+  panel.querySelector('#sanadClose').addEventListener('click',closePanel);
   function classifyAction(text){
     const t=text.toLowerCase();
     if(/موعد جديد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
@@ -84,9 +92,9 @@
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
   panel.querySelector('#sanadSpeak').addEventListener('click',()=>{
     if(!lastReply||!('speechSynthesis'in window))return;
-    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';
-    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
-    window.speechSynthesis.speak(u);setStatus('يُقرأ الرد بالصوت العربي المتاح على جهازك. نوع الصوت يختلف حسب الجهاز.');
+    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';u.rate=0.94;u.pitch=1.02;
+    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang)&&/female|woman|zira|noura|hoda/i.test(x.name))||voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
+    window.speechSynthesis.speak(u);setStatus('يُقرأ الرد بالصوت العربي المتاح على جهازك.');
   });
   panel.querySelector('#sanadMic').addEventListener('click',()=>{
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
