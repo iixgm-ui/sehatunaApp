@@ -92,9 +92,9 @@
     const t=toEnglishDigits(text);
     const set=(id,v)=>{const e=document.getElementById(id);if(e&&v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}};
     const clinic=t.match(/(?:عيادة|قسم)\\s*([^،.]+?)(?=\\s*(?:يوم|بكرة|غد|اليوم|الساعة|وقت)|[،.]|$)/);
-    const hospital=t.match(/(?:في|ب|بمستشفى|مستشفى)\\s*([^،.]+?)(?=\\s*(?:يوم|بكرة|غد|اليوم|الساعة|عيادة|قسم)|[،.]|$)/);
+    const hospital=t.match(/(?:بمستشفى|مستشفى)\\s*([^،.]+?)(?=\\s*(?:يوم|بكرة|غد|اليوم|الساعة|عيادة|قسم)|[،.]|$)/);
     if(clinic)set('apptClinic',clinic[1].trim());if(hospital)set('apptHospital',hospital[1].trim());
-    const date=parseDate(t);if(date)set('apptDate',date.toISOString().slice(0,10));
+    const date=parseDate(t);if(date)set('apptDate',date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0'));
     const time=parseTime(t);if(time)set('apptTime',time);
     addMessage('فتحت نموذج الموعد وعبّيت المعلومات اللي فهمتها من طلبك. راجعها، وعدّل أي شيء ناقص أو غير صحيح، ثم احفظ بنفسك.','assistant');
   }
