@@ -88,8 +88,8 @@
     const no=document.createElement('button');no.textContent='إلغاء';
     yes.addEventListener('click',()=>{
       let opened=false;
-      if(kind==='appointment' && typeof window.openModal==='function'){window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت لك المعلومات اللي فهمتها من طلبك'+(parsed.hospital?'، ومنها المستشفى':'')+'. راجعي النموذج، وكمّلي أي خانة ناقصة، ثم احفظي بنفسك.','assistant');}
-      else if(kind==='medication' && typeof window.openModal==='function'){window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('فتحت نموذج الدواء وعبّيت المعلومات المذكورة فقط. تأكدي من الجرعة والتعليمات من وصف الطبيب قبل الحفظ.','assistant');}
+      if(kind==='appointment' && typeof window.openModal==='function'){['apptHospital','apptClinic','apptDoctor','apptDate','apptTime','apptEscortName'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('apptOwner');if(own)own.value='me';const escort=document.getElementById('apptEscortNeeded');if(escort)escort.value='no';window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت الحقول اللي ذكرتيها فقط'+(parsed.clinic?' (العيادة: '+parsed.clinic+')':'')+(parsed.date?' (التاريخ: '+fmtDate(parsed.date)+')':'')+(parsed.time?' (الوقت: '+parsed.time+')':'')+'. راجعي كل التفاصيل، ولا تحفظين إلا بعد ما تتأكدين إنها صحيحة.','assistant');}
+      else if(kind==='medication' && typeof window.openModal==='function'){['medName','medDose','medInstructions','medDuration'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('medOwner');if(own)own.value='me';window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('عبّيت فقط المعلومات اللي ذكرتيها. راجعي الاسم والجرعة وباقي التفاصيل قبل الحفظ، ولا أستنتج تعليمات دوائية من عندي.','assistant');}
       else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
       else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
       wrap.remove();pendingAction=null;
@@ -155,8 +155,8 @@
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
   panel.querySelector('#sanadSpeak').addEventListener('click',()=>{
     if(!lastReply||!('speechSynthesis'in window))return;
-    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';u.rate=0.94;u.pitch=1.02;
-    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang)&&/female|woman|zira|noura|hoda/i.test(x.name))||voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
+    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';u.rate=0.98;u.pitch=1.0;u.volume=1;
+    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang)&&/natural|neural|saudi|najd|arabic/i.test(x.name))||voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
     window.speechSynthesis.speak(u);setStatus('يُقرأ الرد بالصوت العربي المتاح على جهازك.');
   });
   panel.querySelector('#sanadMic').addEventListener('click',()=>{
