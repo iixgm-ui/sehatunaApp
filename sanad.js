@@ -24,8 +24,8 @@
     <div class="sanad-head"><img class="sanad-avatar" src="${avatarSrc}" alt="شعار صحتنا"><div><strong>سند</strong><small>مساعد صحتنا · موجود لمساعدتك</small></div><button type="button" id="sanadClose" aria-label="إغلاق">×</button></div>
     <div class="sanad-notice">معلومات عامة ومساعدة في التطبيق فقط. لا يشخّص ولا يصف أو يغيّر العلاج. تجنّب مشاركة بيانات حساسة.</div>
     <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.</div></div>
-    <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي اليوم</button><button type="button">أدويتي</button><button type="button">أضف موعد</button></div>
-    <div class="sanad-actions"><button type="button" id="sanadSpeak" disabled>🔊 الصوت</button><button type="button" id="sanadMic">🎙️ إملاء صوتي</button></div>
+    <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي</button><button type="button">أدويتي</button><button type="button">إضافة موعد</button></div>
+    <div class="sanad-actions"><button type="button" id="sanadSpeak" disabled>🔊 اقرأ الرد</button><button type="button" id="sanadMic">🎙️ إملاء</button></div>
     <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
