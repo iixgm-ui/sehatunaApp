@@ -24,8 +24,8 @@
     <div class="sanad-head"><img class="sanad-avatar" src="${avatarSrc}" alt="شعار صحتنا"><div><strong>سند</strong><small>مساعد صحتنا · موجود لمساعدتك</small></div><button type="button" id="sanadClose" aria-label="إغلاق">×</button></div>
     <div class="sanad-notice">معلومات عامة ومساعدة في التطبيق فقط. لا يشخّص ولا يصف أو يغيّر العلاج. تجنّب مشاركة بيانات حساسة.</div>
     <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.</div></div>
-    <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي اليوم</button><button type="button">أدويتي</button><button type="button">أضف موعد</button></div>
-    <div class="sanad-actions"><button type="button" id="sanadSpeak" disabled>🔊 الصوت</button><button type="button" id="sanadMic">🎙️ إملاء صوتي</button></div>
+    <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي</button><button type="button">أدويتي</button><button type="button">إضافة موعد</button></div>
+    <div class="sanad-actions"><button type="button" id="sanadSpeak" disabled>🔊 اقرأ الرد</button><button type="button" id="sanadMic">🎙️ إملاء</button></div>
     <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
@@ -48,48 +48,73 @@
     const t=text.toLowerCase();
     if(/موعد جديد|أضف موعد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
     if(/أضف دواء|أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
-    if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return 'attendance';
+    if(/(?:أضف|إضافة|رفع|سجل).*(?:ملف|تقرير|تحليل|أشعة|وصفة)|(?:ملف|تقرير|تحليل|أشعة|وصفة).*(?:جديد|أضف|إضافة)/.test(t))return 'file';
+    if(/أضف مريض|إضافة مريض|مريض جديد|أضيف فرد|إضافة فرد|أضف شخص/.test(t))return 'patient';
+    if(/الإعدادات|تعديل بياناتي|تغيير بيانات الحساب/.test(t))return 'settings';
+    if(/دعوة مساند|إضافة مساند|أضيف مساند|مساند جديد/.test(t))return 'supporter';
+        if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return 'attendance';
     if(/تأكيد الجرعة|أخذت الجرعة|اخذت الجرعة|تأجيل الجرعة/.test(t))return 'dose';
     return null;
   }
   function fillAppointmentFromText(text){
     const t=text||'';
-    const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى)|[،.]|$)/);
-    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s*(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
-    const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime');
+    const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى|على الساعة)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s*(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم|على الساعة)|[،.]|$)/);
+    const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime'),owner=document.getElementById('apptOwner');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
     if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
+    const who=t.match(/(?:ل|حق)\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|أختي|أخت|بنتي|الابنة)/);
+    if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
     const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
-    let targetDay=null;
     const wm=t.match(/(?:يوم\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
-    if(wm)targetDay=weekdays[wm[1]];
     const base=new Date();let d=new Date(base.getFullYear(),base.getMonth(),base.getDate());
-    if(/بكرة|غدا|غداً/.test(t))d.setDate(d.getDate()+1);
-    else if(/بعد بكرة|بعد غد/.test(t))d.setDate(d.getDate()+2);
-    else if(targetDay!==null){let n=(targetDay-d.getDay()+7)%7;if(n===0)n=7;d.setDate(d.getDate()+n);}
+    if(/بعد بكرة|بعد غد/.test(t))d.setDate(d.getDate()+2);
+    else if(/بكرة|غدا|غداً/.test(t))d.setDate(d.getDate()+1);
+    else if(wm){let n=(weekdays[wm[1]]-d.getDay()+7)%7;if(n===0)n=7;d.setDate(d.getDate()+n);}
     const explicit=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
     if(explicit){let yy=explicit[3]?Number(explicit[3]):d.getFullYear();if(yy<100)yy+=2000;d=new Date(yy,Number(explicit[2])-1,Number(explicit[1]));}
     if((wm||/بكرة|غدا|غداً|بعد بكرة|بعد غد/.test(t)||explicit)&&date)date.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const tm=t.match(/(?:الساعة\s*)?(\d{1,2})(?::(\d{2}))?\s*(صباح|الصباح|مساء|المساء|ظهر|الظهر)?/);
-    if(tm&&time){let hh=Number(tm[1]),mm=tm[2]||'00',period=tm[3]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
+    const tm=t.match(/(?:الساعة|على الساعة|وقت)\s*(\d{1,2})(?::(\d{2}))?\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)?|(\d{1,2}):(\d{2})/);
+    if(tm&&time){let hh=Number(tm[1]||tm[4]),mm=tm[2]||tm[5]||'00',period=tm[3]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
     return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
   }
   function fillMedicationFromText(text){
-    const t=text||'', name=document.getElementById('medName'), dose=document.getElementById('medDose');
-    const nm=t.match(/(?:دواء|علاج)\s+([^،.]+?)(?=\s+(?:جرعة|بتركيز)|[،.]|$)/);
-    const ds=t.match(/(?:جرعة|بتركيز)\s*([^،.]+?)(?=\s+(?:مرات|مرة|يومياً|يوميًا|بعد الأكل|قبل الأكل)|[،.]|$)/);
+    const t=text||'', name=document.getElementById('medName'), dose=document.getElementById('medDose'), owner=document.getElementById('medOwner');
+    const nm=t.match(/(?:دواء|علاج)\s+([^،.]+?)(?=\s+(?:جرعة|بتركيز|ل|حق)|[،.]|$)/);
+    const ds=t.match(/(?:جرعة|بتركيز)\s*([^،.]+?)(?=،|$)/);
     if(nm&&name)name.value=nm[1].trim();if(ds&&dose)dose.value=ds[1].trim();
+    const who=t.match(/(?:ل|حق)\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|بنتي|الابنة)/);
+    if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
+  }
+  function fillFileFromText(text){
+    const t=text||'',title=document.getElementById('fileTitle'),type=document.getElementById('fileType'),date=document.getElementById('fileDate');
+    const tm=t.match(/(?:عنوان|اسم الملف|ملف بعنوان)\s+([^،.]+?)(?=،| بتاريخ| نوع|$)/);
+    if(tm&&title)title.value=tm[1].trim();
+    const kind=t.match(/(تقرير طبي|وصفة طبية|تحليل دم|أشعة|أخرى)/);if(kind&&type)type.value=kind[1];
+    const d=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+    if(d&&date){let y=d[3]?Number(d[3]):new Date().getFullYear();if(y<100)y+=2000;date.value=y+'-'+String(d[2]).padStart(2,'0')+'-'+String(d[1]).padStart(2,'0');}
+  }
+  function fillPatientFromText(text){
+    const t=text||'',name=document.getElementById('newPatientName'),relation=document.getElementById('newPatientRelation');
+    const nm=t.match(/(?:اسمه|اسمها|اسمه\/ا|باسم)\s+([^،.]+?)(?=،|$)/);
+    if(nm&&name)name.value=nm[1].trim();
+    const rel=t.match(/(?:أضف|إضافة|سجل)\s*(?:مريض|فرد|شخص)\s*(?:جديد\s*)?(?:من عائلتي\s*)?(?:وهو|وهي|صلة القرابة)?\s*(الأب|الوالد|الأم|الوالدة|أخ|أخت|ابن|ابنة|جد|جدة)/);
+    if(rel&&relation){const map={'الأب':'father','الوالد':'father','الأم':'mother','الوالدة':'mother','أخ':'bro','أخت':'sister','ابن':'son','ابنة':'daughter','جد':'grandfather','جدة':'grandmother'};relation.value=map[rel[1]]||'';}
   }
   function askActionConfirmation(kind, sourceText){
     pendingAction=kind;pendingActionText=sourceText||'';
-    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
+    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',file:'فتح نموذج إضافة ملف طبي',patient:'فتح نموذج إضافة مريض',settings:'فتح الإعدادات',supporter:'فتح نموذج دعوة مساند',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
     const wrap=document.createElement('div');wrap.className='sanad-confirm';
     const yes=document.createElement('button');yes.textContent='تأكيد';
     const no=document.createElement('button');no.textContent='إلغاء';
     yes.addEventListener('click',()=>{
       let opened=false;
-      if(kind==='appointment' && typeof window.openModal==='function'){window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت لك المعلومات اللي فهمتها من طلبك'+(parsed.hospital?'، ومنها المستشفى':'')+'. راجعي النموذج، وكمّلي أي خانة ناقصة، ثم احفظي بنفسك.','assistant');}
-      else if(kind==='medication' && typeof window.openModal==='function'){window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('فتحت نموذج الدواء وعبّيت المعلومات المذكورة فقط. تأكدي من الجرعة والتعليمات من وصف الطبيب قبل الحفظ.','assistant');}
+      if(kind==='appointment' && typeof window.openModal==='function'){['apptHospital','apptClinic','apptDoctor','apptDate','apptTime','apptEscortName'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('apptOwner');if(own)own.value='me';const escort=document.getElementById('apptEscortNeeded');if(escort)escort.value='no';window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت الحقول اللي ذكرتيها فقط'+(parsed.clinic?' (العيادة: '+parsed.clinic+')':'')+(parsed.date?' (التاريخ: '+fmtDate(parsed.date)+')':'')+(parsed.time?' (الوقت: '+parsed.time+')':'')+'. راجعي كل التفاصيل، ولا تحفظين إلا بعد ما تتأكدين إنها صحيحة.','assistant');}
+      else if(kind==='medication' && typeof window.openModal==='function'){['medName','medDose','medInstructions','medDuration'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});[['medType','حبوب'],['medMethod','عن طريق الفم'],['medFrequency','1'],['medFirstDoseTime','08:00'],['medOwner','me']].forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val;});window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('عبّيت فقط المعلومات اللي ذكرتيها. راجعي الاسم والجرعة وباقي التفاصيل قبل الحفظ، ولا أستنتج تعليمات دوائية من عندي.','assistant');}
+      else if(kind==='file' && typeof window.openModal==='function'){['fileTitle'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const dt=document.getElementById('fileDate');if(dt)dt.value='';window.openModal('fileModal');fillFileFromText(pendingActionText);opened=true;addMessage('عبّيت تفاصيل الملف اللي ذكرتيها. لازم تختارين الملف بنفسك قبل الحفظ.','assistant');}
+      else if(kind==='settings' && typeof window.openModal==='function'){window.openModal('settingsModal');opened=true;}
+      else if(kind==='supporter' && typeof window.openModal==='function'){window.openModal('inviteModal');opened=true;}
+      else if(kind==='patient' && typeof window.openModal==='function'){['newPatientName','newPatientDob','newPatientId','newPatientPhone','newPatientConditions'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const rel=document.getElementById('newPatientRelation');if(rel)rel.value='';window.openModal('addPatientModal');fillPatientFromText(pendingActionText);opened=true;addMessage('عبّيت البيانات اللي ذكرتيها فقط. راجعيها وأكملي الناقص قبل الحفظ.','assistant');}
       else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
       else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
       wrap.remove();pendingAction=null;
@@ -103,18 +128,30 @@
   function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
   function localAnswer(text){
     const t=text.toLowerCase();
+    const appts=readLocal('sehatna_user_appts_v1');
+    const meds=readLocal('sehatna_user_meds_v1');
+    const reports=readLocal('sehatna_user_reports_v1');
+    const prefs=readLocal('sehatna_user_prefs_v1');
     if(/مواعيدي اليوم|المواعيد اليوم|موعد اليوم/.test(t)){
-      const today=new Date().toLocaleDateString('en-CA');
-      const arr=readLocal('sehatna_user_appts_v1').filter(a=>a.date===today);
-      return arr.length?'مواعيدك اليوم:\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')).join('\n'):'ما عندك مواعيد مسجلة لليوم في المواعيد المحفوظة.';
+      const now=new Date();const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+      const arr=appts.filter(a=>a.date===today&&!a.isPast);
+      return arr.length?'مواعيدك اليوم:\n'+arr.map(a=>'• '+(a.clinic||'عيادة')+' — '+(a.hospital||'المستشفى غير محدد')+'، '+(a.time||'الوقت غير محدد')+(a.doctor?'، د. '+a.doctor:'')).join('\n'):'ما عندك مواعيد مسجلة لليوم في بيانات التطبيق.';
     }
-    if(/مواعيدي|كل المواعيد|المواعيد القادمة/.test(t)){
-      const arr=readLocal('sehatna_user_appts_v1').filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
-      return arr.length?'مواعيدك المسجلة:\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')).join('\n'):'ما لقيت مواعيد محفوظة محليًا.';
+    if(/مواعيدي|كل المواعيد|المواعيد القادمة|جدول مواعيدي/.test(t)){
+      const arr=appts.filter(a=>!a.isPast).sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+      return arr.length?'مواعيدك المسجلة:\n'+arr.map(a=>'• '+fmtDate(a.date)+' — '+(a.clinic||'عيادة')+'، '+(a.time||'بدون وقت')+'، '+(a.hospital||'المستشفى غير محدد')+(a.ownerLabel?'، لـ '+a.ownerLabel:'')).join('\n'):'ما لقيت مواعيد قادمة محفوظة.';
     }
-    if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية/.test(t)){
-      const arr=readLocal('sehatna_user_meds_v1');
-      return arr.length?'الأدوية المسجلة:\n'+arr.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مضافة محليًا.';
+    if(/أدويتي|الأدوية|دواءاتي|قائمة الأدوية|وش الأدوية|ايش أدويتي/.test(t)){
+      return meds.length?'الأدوية المسجلة عندك:\n'+meds.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')+(m.ownerLabel?'، لـ '+m.ownerLabel:'')).join('\n'):'ما لقيت أدوية مضافة في التطبيق.';
+    }
+    if(/ملفاتي الطبية|تقاريري|التحاليل|الأشعة|الوصفات|الملفات الطبية/.test(t)){
+      return reports.length?'الملفات الطبية المسجلة:\n'+reports.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';
+    }
+    if(/بياناتي|معلومات حسابي|اسمي في التطبيق/.test(t)){
+      return prefs&&prefs.name?'اسمك المسجل: '+prefs.name+(prefs.phone?'\nرقم التواصل المسجل: '+prefs.phone:''):'ما لقيت بيانات اسم محفوظة في إعدادات التطبيق.';
+    }
+    if(/وش عندي|بيانات التطبيق|وش محفوظ|ايش محفوظ|معلوماتي الصحية/.test(t)){
+      return 'أقدر أطلع لك البيانات المحفوظة محليًا مثل المواعيد والأدوية والملفات الطبية. حددي وش تبين أقرأه لك عشان ما أعرض بيانات حساسة بدون طلب.';
     }
     return null;
   }
@@ -143,8 +180,8 @@
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
   panel.querySelector('#sanadSpeak').addEventListener('click',()=>{
     if(!lastReply||!('speechSynthesis'in window))return;
-    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';u.rate=0.94;u.pitch=1.02;
-    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang)&&/female|woman|zira|noura|hoda/i.test(x.name))||voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
+    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ar-SA';u.rate=0.98;u.pitch=1.0;u.volume=1;
+    const voices=window.speechSynthesis.getVoices();const v=voices.find(x=>/^ar-SA/i.test(x.lang)&&/natural|neural|saudi|najd|arabic/i.test(x.name))||voices.find(x=>/^ar-SA/i.test(x.lang))||voices.find(x=>/^ar/i.test(x.lang));if(v)u.voice=v;
     window.speechSynthesis.speak(u);setStatus('يُقرأ الرد بالصوت العربي المتاح على جهازك.');
   });
   panel.querySelector('#sanadMic').addEventListener('click',()=>{
