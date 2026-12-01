@@ -157,23 +157,43 @@
     const reports=readLocal('sehatna_user_reports_v1');
     const prefs=readLocal('sehatna_user_prefs_v1');
     const today=new Date();const todayKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+    const arabicMonths={'يناير':1,'فبراير':2,'مارس':3,'أبريل':4,'ابريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'أغسطس':8,'اغسطس':8,'سبتمبر':9,'أكتوبر':10,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
+    function normalizeDate(raw){
+      if(!raw)return '';
+      let m=String(raw).match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+      m=String(raw).match(/(\\d{1,2})[-\\/](\\d{1,2})[-\\/](\\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+      m=String(raw).match(/(\\d{1,2})\\s+([\\u0600-\\u06FF]+)\\s+(\\d{4})/);if(m&&arabicMonths[m[2]])return m[3]+'-'+String(arabicMonths[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');
+      if(String(raw).includes('اليوم'))return todayKey;
+      if(/غدا|غداً/.test(raw)){const d=new Date(today);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+      return '';
+    }
+    function displayDate(iso){
+      const [y,m,d]=iso.split('-').map(Number);const dt=new Date(y,m-1,d);
+      return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dt);
+    }
+    function validAppt(a){
+      const date=normalizeDate(a.date||a.dateText||a.dateLabel||'');
+      const clinic=String(a.clinic||a.title||'').trim();
+      const time=String(a.time||'').trim();
+      return !!date&&!!clinic&&!/^موعد$|^عيادة$|^غير محدد$/i.test(clinic)&&!!time;
+    }
     const isTodayQuery=/(?:وش|ايش|ما|اعرض|عطني|اذكر|عندي|فيه)?\s*(?:مواعيدي|المواعيد|موعدي|موعد)\s*(?:اليوم|حق اليوم|لهذا اليوم)|(?:وش|ايش)\s*(?:عندي|عندنا)\s*(?:اليوم).*(?:موعد|مواعيد)/.test(t);
     const isApptQuery=/(?:مواعيدي|المواعيد|موعدي|موعد)\s*(?:القادمة|الجاي|الجايه|القادم)|(?:اعرض|عطني|اذكر|وش|ايش).*(?:مواعيد|موعد)|(?:جدول|قائمة)\s*(?:المواعيد|مواعيدي)/.test(t);
     function domAppointments(){
       return [...document.querySelectorAll('.item-card[data-appt-id]')].map(card=>{
         const dateText=card.querySelector('.date-pill')?.textContent.trim()||'';
-        let date=dateText.includes('اليوم')?todayKey:dateText.includes('غداً')||dateText.includes('غدا')?(()=>{let d=new Date(today);d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)})():'';
+        let date=normalizeDate(dateText);
         return {id:card.dataset.apptId,clinic:card.querySelector('.card-title')?.textContent.trim()||'موعد',doctor:card.querySelector('.card-sub')?.textContent.trim()||'',time:card.querySelector('.time-pill')?.textContent.trim()||'',date,dateText,ownerLabel:card.querySelector('.person-tag')?.textContent.trim()||'',isPast:false};
       });
     }
-    const allAppts=[...appts,...domAppointments()].filter((a,i,arr)=>arr.findIndex(x=>x.id===a.id)===i);
+    const allAppts=[...appts,...domAppointments()].filter((a,i,arr)=>arr.findIndex(x=>x.id===a.id)===i).map(a=>({...a,date:normalizeDate(a.date||a.dateText||''),clinic:String(a.clinic||a.title||'').trim(),time:String(a.time||'').trim()})).filter(validAppt);
     if(isTodayQuery){
       const arr=allAppts.filter(a=>(a.date===todayKey||a.dateText?.includes('اليوم'))&&!a.isPast);
-      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيد اليوم',items:arr.map(a=>({...a,dateLabel:'اليوم'}))}):'ما عندك مواعيد اليوم ظاهرة أو محفوظة في التطبيق.';
+      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيد اليوم',items:arr.map(a=>({...a,dateLabel:displayDate(a.date)}))}):'ما عندك مواعيد اليوم ظاهرة أو محفوظة في التطبيق.';
     }
     if(isApptQuery){
       const arr=allAppts.filter(a=>!a.isPast).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999'));
-      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيدك القادمة',items:arr.map(a=>({...a,dateLabel:a.date?fmtDate(a.date):a.dateText||'تاريخ غير محدد'}))}):'ما لقيت مواعيد قادمة ظاهرة أو محفوظة.';
+      return arr.length?'[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:'مواعيدك القادمة',items:arr.map(a=>({...a,dateLabel:displayDate(a.date)}))}):'ما لقيت مواعيد قادمة ظاهرة أو محفوظة.';
     }
     if(/(?:وش|ايش|اعرض|عطني|اذكر)?\s*(?:أدويتي|ادويتي|الأدوية|الادوية|دواءاتي|قائمة الأدوية|وش الأدوية)/.test(t)){
       return meds.length?'الأدوية المسجلة عندك:\\n'+meds.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')+(m.ownerLabel?'، لـ '+m.ownerLabel:'')).join('\\n'):'ما لقيت أدوية محفوظة في بيانات التطبيق.';
