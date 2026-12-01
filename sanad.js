@@ -58,7 +58,7 @@
   };
   const setStatus=t=>{status.textContent=t;};
   function resetConversation(){
-    history=[];pendingAction=null;lastReply='';
+    history=[];pendingAction=null;lastReply='';lastLocalIntent=null;lastApptPeriod='all';lastApptOwner=null;
     messagesEl.innerHTML='';
     addMessage('هلا، أنا سند 🌿\\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.','assistant');
     panel.querySelector('#sanadSpeak').disabled=true;
