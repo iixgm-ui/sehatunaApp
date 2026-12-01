@@ -151,52 +151,40 @@
   function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(_){return []}}
   function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
   function localAnswer(text){
-    const raw=String(text||'');const t=raw.toLowerCase().replace(/[؟?!.،]/g,' ').replace(/\s+/g,' ').trim();
+    const raw=String(text||'');
+    const norm=s=>String(s||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.،,:;]/g,' ').replace(/\\s+/g,' ').trim();
+    const t=norm(raw);
     const appts=readLocal('sehatna_user_appts_v1')||[], meds=readLocal('sehatna_user_meds_v1')||[], reports=readLocal('sehatna_user_reports_v1')||[], prefs=readLocal('sehatna_user_prefs_v1')||{};
     const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-    const months={'يناير':1,'فبراير':2,'مارس':3,'أبريل':4,'ابريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'أغسطس':8,'اغسطس':8,'سبتمبر':9,'أكتوبر':10,'اكتوبر':10,'نوفمبر':11,'ديسمبر':12};
-    function dateISO(v){if(!v)return '';let s=String(v).trim(),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا|غداً/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
+    const months={'يناير':1,'فبراير':2,'مارس':3,'ابريل':4,'أبريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'اغسطس':8,'أغسطس':8,'سبتمبر':9,'اكتوبر':10,'أكتوبر':10,'نوفمبر':11,'ديسمبر':12};
+    function dateISO(v){if(!v)return '';let s=norm(v),m=s.match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\\d{1,2})[-\\/](\\d{1,2})[-\\/](\\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\\d{1,2})\\s+([\\u0600-\\u06FF]+)\\s+(\\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
     function dateLabel(iso){if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(y,m-1,d));}
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
-    const combined=[...appts,...dom];const seen=new Set();
-    const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim()})).filter(x=>{const key=[x.date,x.clinic,x.time,x.ownerLabel||''].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
-    const personOnly=/^(عبدالله|الوالد|ابوي|أبوي|ابي|أبي|والدي|احمد|أحمد|الأخ|اخوي|أخوي|نورة|الوالدة|امي|أمي|والدتي|ليلى|الابنة|بنتي|سارة|انا|أنا|نفسي|له|لها|حقه|حقها|بس|فقط)$/.test(t);
-    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة|appointment)/.test(t) || (lastLocalIntent==='appointments' && (personOnly||/(طيب|والله|بس|فقط|له|لها|حقه|حقها|بالنسبة|نفس)/.test(t)));
-    const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع|هالأسبوع)/.test(t) || (appt && lastLocalIntent==='appointments' && lastApptPeriod==='week' && !todayQ);
-    const allQ=appt&&/(مواعيدي|موعدي|مواعيد|موعد|جدول|اعرض|عطني|اذكر|وش|ايش|القادم|القادمة|الجاي|الجايه|كل)/.test(t);
-    // Explicit person filter: never mix appointments belonging to other family members.
-    const ownerFilter = (() => {
-      if(/عبدالله|الوالد|أبوي|ابوي|ابي|أبي|والدي|بابا|أبويا/.test(t)) return 'father';
-      if(/أحمد|احمد|الأخ|اخوي|أخوي|اخي|أخي/.test(t)) return 'bro';
-      if(/نورة|الوالدة|أمي|امي|والدتي|ماما/.test(t)) return 'mother';
-      if(/ليلى|الابنة|بنتي|ابنتي/.test(t)) return 'daughter';
-      if(/سارة|أنا|لي أنا|نفسي|لي/.test(t)) return 'me';
-      return null;
-    })();
-    function belongsTo(x,key){
-      const owner=String(x.owner||'').toLowerCase();
-      const label=String(x.ownerLabel||'').replace(/[()]/g,' ').toLowerCase();
-      const patterns={father:/father|عبدالله|الوالد/,bro:/bro|أحمد|احمد|الأخ/,mother:/mother|نورة|الوالدة/,daughter:/daughter|ليلى|الابنة/,me:/^me$|سارة|أنا/};
-      return owner===key || (patterns[key]&&patterns[key].test(label));
-    }
-    if(appt&&(todayQ||weekQ||allQ||ownerFilter||personOnly)){
+    const seen=new Set(), combined=[...appts,...dom];
+    const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim(),ownerLabel:String(x.ownerLabel||x.ownerName||'').trim()})).filter(x=>{const key=[x.date,x.clinic,norm(x.time),norm(x.ownerLabel)].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
+    const people={father:['عبدالله','الوالد','ابوي','ابي','والدي','بابا'],bro:['احمد','الأخ','اخوي','اخي'],mother:['نورة','الوالدة','امي','والدتي','ماما'],daughter:['ليلى','الابنة','بنتي','ابنتي'],me:['سارة','انا','نفسي','لي انا']};
+    let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
+    const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment|متى|القادم|القادمة)/.test(t);
+    const followup=lastLocalIntent==='appointments'&&(/^(طيب|بس|فقط|له|لها|حق|ايش|وش|والاسبوع|هذا الاسبوع|هالاسبوع|اليوم|سارة|عبدالله|احمد|نورة|ليلى|انا|الوالد|الوالدة)/.test(t)||t.length<24);
+    const todayQ=(isApptQuery||followup)&&/اليوم/.test(t);
+    const weekQ=(isApptQuery||followup)&&/(هذا الاسبوع|هالاسبوع|الاسبوع|اسبوع)/.test(t);
+    const allQ=isApptQuery||followup;
+    if(allQ){
       lastLocalIntent='appointments';
-      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';
+      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
       if(ownerFilter)lastApptOwner=ownerFilter;
       const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>!x.isPast);
-      if(effectiveOwner)arr=arr.filter(x=>belongsTo(x,effectiveOwner));
+      if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
       if(todayQ)arr=arr.filter(x=>x.date===today);
       if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
-      arr.sort((x,y)=>x.date.localeCompare(y.date));
-      if(!arr.length){const person=(ownerFilter||lastApptOwner)==='father'?'عبدالله':(ownerFilter||lastApptOwner)==='bro'?'أحمد':(ownerFilter||lastApptOwner)==='mother'?'نورة':(ownerFilter||lastApptOwner)==='daughter'?'ليلى':(ownerFilter||lastApptOwner)==='me'?'سارة':'';
-        const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':'قادمة';
-        return person?'ما فيه مواعيد لـ'+person+' '+period+' ضمن المواعيد المسجلة.':todayQ?'ما عندك مواعيد اليوم مكتملة البيانات.':weekQ?'ما عندك مواعيد مكتملة البيانات خلال هذا الأسبوع.':'ما لقيت مواعيد قادمة مكتملة البيانات.';
-      }
-      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
+      arr.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+      if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
+      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
-    if(/(ادويه|أدوية|ادويتي|أدويتي|دواءاتي|الدواء|الادوية|الأدوية|حبوب|علاجي|علاجاتي)/.test(t)||(lastLocalIntent==='medications'&&/(طيب|وش|كم|ايش|اسم|جرع|متى|لها|له|حقها|حقه)/.test(t))) {lastLocalIntent='medications';return meds.filter(m=>m&&m.name).length?'الأدوية المسجلة عندك:\n'+meds.filter(m=>m&&m.name).map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
-    if(/(ملف|تقارير|تحاليل|أشعة|وصفات|الملفات الطبية)/.test(t))return reports.length?'الملفات الطبية المسجلة:\n'+reports.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';
+    const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
+    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
+    if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\\n'):'ما لقيت ملفات طبية مسجلة.';}
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;
   }
