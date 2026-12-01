@@ -10023,6 +10023,8 @@
     pages.forEach(p => p.classList.toggle('active', p.dataset.page === target));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  // Public bridge for Sanad assistant
+  window.navigateToPage = navigateToPage;
 
   navTabs.forEach(tab => {
     tab.addEventListener('click', () => navigateToPage(tab.dataset.page));
@@ -10098,6 +10100,8 @@
   function openModal(id) {
     document.getElementById(id).classList.add('open');
   }
+  // Public bridge for Sanad assistant
+  window.openModal = openModal;
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
     // ── Cleanup edit-mode flags & button labels when cancelling without saving ──
