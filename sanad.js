@@ -163,16 +163,29 @@
     const seen=new Set(), combined=[...appts,...dom];
     const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim(),ownerLabel:String(x.ownerLabel||x.ownerName||'').trim()})).filter(x=>{const key=[x.date,x.clinic,norm(x.time),norm(x.ownerLabel)].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
     const people={father:['عبدالله','الوالد','ابوي','ابي','والدي','بابا'],bro:['احمد','الأخ','اخوي','اخي'],mother:['نورة','الوالدة','امي','والدتي','ماما'],daughter:['ليلى','الابنة','بنتي','ابنتي'],me:['سارة','انا','نفسي','لي انا']};
+    // Learn displayed family names from the user's own saved appointment records.
+    for(const record of appts){
+      const label=String(record.ownerLabel||record.ownerName||record.patientName||'').trim();
+      const owner=String(record.owner||record.patientId||'').trim();
+      if(label){
+        const normalized=norm(label);
+        if(!Object.values(people).some(aliases=>aliases.some(a=>norm(a)===normalized)))people[owner||('person_'+normalized)]=[label];
+      }
+    }
     let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
     const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment|متى|القادم|القادمة)/.test(t);
-    const followup=lastLocalIntent==='appointments'&&(/^(طيب|بس|فقط|له|لها|حق|ايش|وش|والاسبوع|هذا الاسبوع|هالاسبوع|اليوم|سارة|عبدالله|احمد|نورة|ليلى|انا|الوالد|الوالدة)/.test(t)||t.length<24);
+    const followup=!!lastLocalIntent&&(
+      t.length<70 ||
+      /^(طيب|تمام|بس|فقط|لا|اقصد|يعني|له|لها|حق|عندها|عنده|وال|طيب و|وش|ايش|متى|كيف|هذا|هذي|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد)/.test(t) ||
+      /(لا اقصد|قصدي|بدل|غير|صحح|عدّل|عدل|تعديل|نفس|كمان|ايضا|بعدها|التالي|القادم)/.test(t)
+    );
     const todayQ=(isApptQuery||followup)&&/اليوم/.test(t);
     const weekQ=(isApptQuery||followup)&&/(هذا الاسبوع|هالاسبوع|الاسبوع|اسبوع)/.test(t);
     const allQ=isApptQuery||followup;
     if(allQ){
       lastLocalIntent='appointments';
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
-      if(ownerFilter)lastApptOwner=ownerFilter;
+      if(ownerFilter)lastApptOwner=ownerFilter;else if(/^(كلهم|الجميع|كل افراد|العائلة|الاسرة)/.test(t))lastApptOwner=null;
       const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>!x.isPast);
       if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
