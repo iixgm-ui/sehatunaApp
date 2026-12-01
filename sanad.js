@@ -84,6 +84,21 @@
     const who=t.match(/(?:ل|حق)\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|بنتي|الابنة)/);
     if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
   }
+  function fillFileFromText(text){
+    const t=text||'',title=document.getElementById('fileTitle'),type=document.getElementById('fileType'),date=document.getElementById('fileDate');
+    const tm=t.match(/(?:عنوان|اسم الملف|ملف بعنوان)\s+([^،.]+?)(?=،| بتاريخ| نوع|$)/);
+    if(tm&&title)title.value=tm[1].trim();
+    const kind=t.match(/(تقرير طبي|وصفة طبية|تحليل دم|أشعة|أخرى)/);if(kind&&type)type.value=kind[1];
+    const d=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+    if(d&&date){let y=d[3]?Number(d[3]):new Date().getFullYear();if(y<100)y+=2000;date.value=y+'-'+String(d[2]).padStart(2,'0')+'-'+String(d[1]).padStart(2,'0');}
+  }
+  function fillPatientFromText(text){
+    const t=text||'',name=document.getElementById('newPatientName'),relation=document.getElementById('newPatientRelation');
+    const nm=t.match(/(?:اسمه|اسمها|اسمه\/ا|باسم)\s+([^،.]+?)(?=،|$)/);
+    if(nm&&name)name.value=nm[1].trim();
+    const rel=t.match(/(?:أضف|إضافة|سجل)\s*(?:مريض|فرد|شخص)\s*(?:جديد\s*)?(?:من عائلتي\s*)?(?:وهو|وهي|صلة القرابة)?\s*(الأب|الوالد|الأم|الوالدة|أخ|أخت|ابن|ابنة|جد|جدة)/);
+    if(rel&&relation){const map={'الأب':'father','الوالد':'father','الأم':'mother','الوالدة':'mother','أخ':'bro','أخت':'sister','ابن':'son','ابنة':'daughter','جد':'grandfather','جدة':'grandmother'};relation.value=map[rel[1]]||'';}
+  }
   function askActionConfirmation(kind, sourceText){
     pendingAction=kind;pendingActionText=sourceText||'';
     const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',file:'فتح نموذج إضافة ملف طبي',patient:'فتح نموذج إضافة مريض',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
@@ -94,8 +109,8 @@
       let opened=false;
       if(kind==='appointment' && typeof window.openModal==='function'){['apptHospital','apptClinic','apptDoctor','apptDate','apptTime','apptEscortName'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('apptOwner');if(own)own.value='me';const escort=document.getElementById('apptEscortNeeded');if(escort)escort.value='no';window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت الحقول اللي ذكرتيها فقط'+(parsed.clinic?' (العيادة: '+parsed.clinic+')':'')+(parsed.date?' (التاريخ: '+fmtDate(parsed.date)+')':'')+(parsed.time?' (الوقت: '+parsed.time+')':'')+'. راجعي كل التفاصيل، ولا تحفظين إلا بعد ما تتأكدين إنها صحيحة.','assistant');}
       else if(kind==='medication' && typeof window.openModal==='function'){['medName','medDose','medInstructions','medDuration'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});[['medType','حبوب'],['medMethod','عن طريق الفم'],['medFrequency','1'],['medFirstDoseTime','08:00'],['medOwner','me']].forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val;});window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('عبّيت فقط المعلومات اللي ذكرتيها. راجعي الاسم والجرعة وباقي التفاصيل قبل الحفظ، ولا أستنتج تعليمات دوائية من عندي.','assistant');}
-      else if(kind==='file' && typeof window.openModal==='function'){window.openModal('fileModal');opened=true;}
-      else if(kind==='patient' && typeof window.openModal==='function'){window.openModal('addPatientModal');opened=true;}
+      else if(kind==='file' && typeof window.openModal==='function'){['fileTitle'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const dt=document.getElementById('fileDate');if(dt)dt.value='';window.openModal('fileModal');fillFileFromText(pendingActionText);opened=true;addMessage('عبّيت تفاصيل الملف اللي ذكرتيها. لازم تختارين الملف بنفسك قبل الحفظ.','assistant');}
+      else if(kind==='patient' && typeof window.openModal==='function'){['newPatientName','newPatientDob','newPatientId','newPatientPhone','newPatientConditions'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const rel=document.getElementById('newPatientRelation');if(rel)rel.value='';window.openModal('addPatientModal');fillPatientFromText(pendingActionText);opened=true;addMessage('عبّيت البيانات اللي ذكرتيها فقط. راجعيها وأكملي الناقص قبل الحفظ.','assistant');}
       else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
       else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
       wrap.remove();pendingAction=null;
