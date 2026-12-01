@@ -46,8 +46,8 @@
   panel.querySelector('#sanadClose').addEventListener('click',closePanel);
   function classifyAction(text){
     const t=text.toLowerCase();
-    if(/موعد جديد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
-    if(/أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
+    if(/موعد جديد|أضف موعد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
+    if(/أضف دواء|أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
     if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return 'attendance';
     if(/تأكيد الجرعة|أخذت الجرعة|اخذت الجرعة|تأجيل الجرعة/.test(t))return 'dose';
     return null;
@@ -59,11 +59,13 @@
     const yes=document.createElement('button');yes.textContent='تأكيد';
     const no=document.createElement('button');no.textContent='إلغاء';
     yes.addEventListener('click',()=>{
-      if(kind==='appointment' && typeof window.openModal==='function')window.openModal('apptModal');
-      else if(kind==='medication' && typeof window.openModal==='function')window.openModal('medModal');
-      else if(kind==='attendance' && typeof window.navigateToPage==='function')window.navigateToPage('appts');
-      else if(kind==='dose' && typeof window.navigateToPage==='function')window.navigateToPage('meds');
-      wrap.remove();pendingAction=null;addMessage('تم فتح القسم المطلوب. راجعي البيانات بنفسك وأكّدي الحفظ من النموذج.','assistant');
+      let opened=false;
+      if(kind==='appointment' && typeof window.openModal==='function'){window.openModal('apptModal');opened=true;}
+      else if(kind==='medication' && typeof window.openModal==='function'){window.openModal('medModal');opened=true;}
+      else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
+      else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
+      wrap.remove();pendingAction=null;
+      addMessage(opened?'فتحته لك. راجعي البيانات وأكّدي الحفظ بنفسك داخل النموذج.':'ما قدرت أفتح القسم بسبب مشكلة بالواجهة. جربي من أزرار التطبيق مباشرة.','assistant');
     });
     no.addEventListener('click',()=>{wrap.remove();pendingAction=null;addMessage('تمام، لم أنفّذ أي تغيير.','assistant');});
     wrap.append(yes,no);messagesEl.appendChild(wrap);messagesEl.scrollTop=messagesEl.scrollHeight;
