@@ -160,7 +160,8 @@
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
     const combined=[...appts,...dom];const seen=new Set();
     const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim()})).filter(x=>{const key=[x.date,x.clinic,x.time,x.ownerLabel||''].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
-    const personOnly=/^(عبدالله|الوالد|ابوي|أبوي|ابي|أبي|والدي|احمد|أحمد|الأخ|اخوي|أخوي|نورة|الوالدة|امي|أمي|والدتي|ليلى|الابنة|بنتي|سارة|انا|أنا|نفسي|له|لها|حقه|حقها|بس|فقط)$/.test(t);\n    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة|appointment)/.test(t) || (lastLocalIntent==='appointments' && (personOnly||/(طيب|والله|بس|فقط|له|لها|حقه|حقها|بالنسبة|نفس)/.test(t)));
+    const personOnly=/^(عبدالله|الوالد|ابوي|أبوي|ابي|أبي|والدي|احمد|أحمد|الأخ|اخوي|أخوي|نورة|الوالدة|امي|أمي|والدتي|ليلى|الابنة|بنتي|سارة|انا|أنا|نفسي|له|لها|حقه|حقها|بس|فقط)$/.test(t);
+    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة|appointment)/.test(t) || (lastLocalIntent==='appointments' && (personOnly||/(طيب|والله|بس|فقط|له|لها|حقه|حقها|بالنسبة|نفس)/.test(t)));
     const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع|هالأسبوع)/.test(t) || (appt && lastLocalIntent==='appointments' && lastApptPeriod==='week' && !todayQ);
     const allQ=appt&&/(مواعيدي|موعدي|مواعيد|موعد|جدول|اعرض|عطني|اذكر|وش|ايش|القادم|القادمة|الجاي|الجايه|كل)/.test(t);
     // Explicit person filter: never mix appointments belonging to other family members.
@@ -178,11 +179,13 @@
       const patterns={father:/father|عبدالله|الوالد/,bro:/bro|أحمد|احمد|الأخ/,mother:/mother|نورة|الوالدة/,daughter:/daughter|ليلى|الابنة/,me:/^me$|سارة|أنا/};
       return owner===key || (patterns[key]&&patterns[key].test(label));
     }
-    if(appt&&(todayQ||weekQ||allQ||ownerFilter)){
+    if(appt&&(todayQ||weekQ||allQ||ownerFilter||personOnly)){
       lastLocalIntent='appointments';
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';
+      if(ownerFilter)lastApptOwner=ownerFilter;
+      const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>!x.isPast);
-      if(ownerFilter)arr=arr.filter(x=>belongsTo(x,ownerFilter));
+      if(effectiveOwner)arr=arr.filter(x=>belongsTo(x,effectiveOwner));
       if(todayQ)arr=arr.filter(x=>x.date===today);
       if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
       arr.sort((x,y)=>x.date.localeCompare(y.date));
