@@ -36,7 +36,7 @@
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
-  let history=[], lastReply='', recognition=null, pendingAction=null, pendingActionText='';
+  let history=[], lastReply='', recognition=null, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all';
   const addMessage=(text,role)=>{
     const el=document.createElement('div');el.className='sanad-msg '+role;
     if(typeof text==='string'&&text.startsWith('[[SANAD_APPT_CARDS]]')){
@@ -160,8 +160,8 @@
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
     const combined=[...appts,...dom];const seen=new Set();
     const list=combined.map(x=>({...x,date:dateISO(x.date||x.dateText),clinic:String(x.clinic||x.title||'').trim(),time:String(x.time||'').trim()})).filter(x=>{const key=[x.date,x.clinic,x.time,x.ownerLabel||''].join('|');if(seen.has(key))return false;seen.add(key);return x.date&&x.clinic&&x.time&&!/^(موعد|عيادة|غير محدد)$/i.test(x.clinic);});
-    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة)/.test(t);
-    const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع)/.test(t);
+    const appt=/(موعد|مواعيد|جدول|حجز|عياده|عيادة|appointment)/.test(t) || (lastLocalIntent==='appointments' && /^(عبدالله|الوالد|ابوي|أبوي|ابي|أبي|والدي|احمد|أحمد|الأخ|اخوي|أخوي|نورة|الوالدة|امي|أمي|والدتي|ليلى|الابنة|بنتي|سارة|انا|أنا|نفسي)$/.test(t));
+    const todayQ=appt&&/اليوم/.test(t), weekQ=appt&&/(هالاسبوع|هذا الاسبوع|الأسبوع|الاسبوع|اسبوع|هالأسبوع)/.test(t) || (appt && lastLocalIntent==='appointments' && lastApptPeriod==='week' && !todayQ);
     const allQ=appt&&/(مواعيدي|موعدي|مواعيد|موعد|جدول|اعرض|عطني|اذكر|وش|ايش|القادم|القادمة|الجاي|الجايه|كل)/.test(t);
     // Explicit person filter: never mix appointments belonging to other family members.
     const ownerFilter = (() => {
@@ -178,7 +178,9 @@
       const patterns={father:/father|عبدالله|الوالد/,bro:/bro|أحمد|احمد|الأخ/,mother:/mother|نورة|الوالدة/,daughter:/daughter|ليلى|الابنة/,me:/^me$|سارة|أنا/};
       return owner===key || (patterns[key]&&patterns[key].test(label));
     }
-    if(appt&&(todayQ||weekQ||allQ)){
+    if(appt&&(todayQ||weekQ||allQ||ownerFilter)){
+      lastLocalIntent='appointments';
+      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';
       let arr=list.filter(x=>!x.isPast);
       if(ownerFilter)arr=arr.filter(x=>belongsTo(x,ownerFilter));
       if(todayQ)arr=arr.filter(x=>x.date===today);
