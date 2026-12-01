@@ -152,12 +152,12 @@
   function fmtDate(d){return d?new Date(d+'T00:00:00').toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'}):'غير محدد'}
   function localAnswer(text){
     const raw=String(text||'');
-    const norm=s=>String(s||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.،,:;]/g,' ').replace(/\\s+/g,' ').trim();
+    const norm=s=>String(s||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.،,:;]/g,' ').replace(/\s+/g,' ').trim();
     const t=norm(raw);
     const appts=readLocal('sehatna_user_appts_v1')||[], meds=readLocal('sehatna_user_meds_v1')||[], reports=readLocal('sehatna_user_reports_v1')||[], prefs=readLocal('sehatna_user_prefs_v1')||{};
     const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     const months={'يناير':1,'فبراير':2,'مارس':3,'ابريل':4,'أبريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'اغسطس':8,'أغسطس':8,'سبتمبر':9,'اكتوبر':10,'أكتوبر':10,'نوفمبر':11,'ديسمبر':12};
-    function dateISO(v){if(!v)return '';let s=norm(v),m=s.match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\\d{1,2})[-\\/](\\d{1,2})[-\\/](\\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\\d{1,2})\\s+([\\u0600-\\u06FF]+)\\s+(\\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
+    function dateISO(v){if(!v)return '';let s=norm(v),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
     function dateLabel(iso){if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(y,m-1,d));}
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
     const seen=new Set(), combined=[...appts,...dom];
@@ -183,8 +183,8 @@
       return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
     const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
-    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
-    if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\\n'):'ما لقيت ملفات طبية مسجلة.';}
+    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
+    if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';}
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;
   }
