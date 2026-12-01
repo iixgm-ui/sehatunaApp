@@ -107,8 +107,8 @@
     const nm=t.match(/(?:دواء|علاج)\s+([^،.]+?)(?=\s+(?:جرعة|بتركيز|ل|حق)|[،.]|$)/);
     const ds=t.match(/(?:جرعة|بتركيز)\s*([^،.]+?)(?=،|$)/);
     if(nm&&name)name.value=nm[1].trim();if(ds&&dose)dose.value=ds[1].trim();
-    const who=t.match(/(?:ل|حق)\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|بنتي|الابنة)/);
-    if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
+    const who=t.match(/(?:ل|حق)?\s*(عبدالله|ابوي|أبوي|الوالد|والدي|بابا|أمي|امي|الوالدة|والدتي|نورة|أخوي|اخوي|أحمد|احمد|الأخ|أختي|اختي|بنتي|ليلى|الابنة|سارة|أنا)/);
+    if(who&&owner){const map={'عبدالله':'father','ابوي':'father','أبوي':'father','الوالد':'father','والدي':'father','بابا':'father','أمي':'mother','امي':'mother','الوالدة':'mother','والدتي':'mother','نورة':'mother','أخوي':'bro','اخوي':'bro','أحمد':'bro','احمد':'bro','الأخ':'bro','أختي':'sister','اختي':'sister','بنتي':'daughter','ليلى':'daughter','الابنة':'daughter','سارة':'me','أنا':'me'};if(map[who[1]])owner.value=map[who[1]];}
   }
   function fillFileFromText(text){
     const t=text||'',title=document.getElementById('fileTitle'),type=document.getElementById('fileType'),date=document.getElementById('fileDate');
