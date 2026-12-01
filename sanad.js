@@ -191,11 +191,14 @@
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(pastQ)lastApptPeriod='past';else if(isApptQuery&&!ownerFilter&&!/(اليوم|اسبوع|الماضي|الماضية|السابق)/.test(t))lastApptPeriod='all';
       const effectivePeriod=todayQ?'today':weekQ?'week':pastQ?'past':lastApptPeriod;
       const effectiveOwner=ownerFilter||lastApptOwner;
-      let arr=list.filter(x=>effectivePeriod==='past'?(x.isPast||x.date<today):(!x.isPast&&x.date>=today));
+      let arr=list.filter(x=>effectivePeriod==='past'?x.date<today:x.date>=today);
       if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
       if(effectivePeriod==='today')arr=arr.filter(x=>x.date===today);
       if(effectivePeriod==='week'){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
-      if(effectivePeriod==='past')arr=arr.filter(x=>x.isPast||x.date<today);
+      if(effectivePeriod==='past')arr=arr.filter(x=>x.date<today);
+      const weekdayNames=['الاحد','الاثنين','الثلاثاء','الاربعاء','الخميس','الجمعة','السبت'];
+      const requestedWeekday=weekdayNames.find(day=>t.includes(day));
+      if(followup&&requestedWeekday){const dayIndex=weekdayNames.indexOf(requestedWeekday);arr=arr.filter(x=>new Date(x.date+'T00:00:00').getDay()===dayIndex);}
       arr.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
       if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':pastQ||effectivePeriod==='past'?'الماضية':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
       return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectivePeriod==='past'?'مواعيدك السابقة':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
