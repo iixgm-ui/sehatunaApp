@@ -30,7 +30,7 @@
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
-  let history=[], lastReply='', recognition=null, pendingAction=null;
+  let history=[], lastReply='', recognition=null, pendingAction=null, pendingActionText='';
   const addMessage=(text,role)=>{const el=document.createElement('div');el.className='sanad-msg '+role;el.textContent=text;messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;return el;};
   const setStatus=t=>{status.textContent=t;};
   function resetConversation(){
@@ -52,20 +52,47 @@
     if(/تأكيد الجرعة|أخذت الجرعة|اخذت الجرعة|تأجيل الجرعة/.test(t))return 'dose';
     return null;
   }
-  function askActionConfirmation(kind){
-    pendingAction=kind;
+  function fillAppointmentFromText(text){
+    const t=text||'';
+    const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في|ب)\s+(مستشفى|مجمع|مركز)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم)|[،.]|$)/);
+    const clinic=document.getElementById('apptClinic');
+    const hospital=document.getElementById('apptHospital');
+    const date=document.getElementById('apptDate');
+    const time=document.getElementById('apptTime');
+    if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
+    if(hospitalMatch&&hospital)hospital.value=(hospitalMatch[1]+ ' '+hospitalMatch[2]).trim();
+    const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
+    const wdMatch=t.match(/(?:يوم\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
+    if(wdMatch&&date){
+      const now=new Date();const target=weekdays[wdMatch[1]];
+      let add=(target-now.getDay()+7)%7;if(add===0)add=7;
+      const d=new Date(now);d.setDate(now.getDate()+add);
+      date.value=d.toISOString().slice(0,10);
+    }
+    const tm=t.match(/الساعة\s*(\d{1,2})(?::(\d{2}))?\s*(صباح|الصباح|مساء|المساء|ظهر|الظهر)?/);
+    if(tm&&time){
+      let h=parseInt(tm[1],10),m=tm[2]||'00',period=tm[3]||'';
+      if(/مساء|المساء|ظهر|الظهر/.test(period)&&h<12)h+=12;
+      if(/صباح|الصباح/.test(period)&&h===12)h=0;
+      time.value=String(h).padStart(2,'0')+':'+m;
+    }
+    return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
+  }
+  function askActionConfirmation(kind, sourceText){
+    pendingAction=kind;pendingActionText=sourceText||'';
     const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
     const wrap=document.createElement('div');wrap.className='sanad-confirm';
     const yes=document.createElement('button');yes.textContent='تأكيد';
     const no=document.createElement('button');no.textContent='إلغاء';
     yes.addEventListener('click',()=>{
       let opened=false;
-      if(kind==='appointment' && typeof window.openModal==='function'){window.openModal('apptModal');opened=true;}
+      if(kind==='appointment' && typeof window.openModal==='function'){window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت لك المعلومات اللي فهمتها من طلبك'+(parsed.hospital?'، ومنها المستشفى':'')+'. راجعي النموذج، وكمّلي أي خانة ناقصة، ثم احفظي بنفسك.','assistant');}
       else if(kind==='medication' && typeof window.openModal==='function'){window.openModal('medModal');opened=true;}
       else if(kind==='attendance' && typeof window.navigateToPage==='function'){window.navigateToPage('appts');opened=true;}
       else if(kind==='dose' && typeof window.navigateToPage==='function'){window.navigateToPage('meds');opened=true;}
       wrap.remove();pendingAction=null;
-      addMessage(opened?'فتحته لك. راجعي البيانات وأكّدي الحفظ بنفسك داخل النموذج.':'ما قدرت أفتح القسم بسبب مشكلة بالواجهة. جربي من أزرار التطبيق مباشرة.','assistant');
+      if(!opened)addMessage('ما قدرت أفتح القسم بسبب مشكلة بالواجهة. جربي من أزرار التطبيق مباشرة.','assistant');
     });
     no.addEventListener('click',()=>{wrap.remove();pendingAction=null;addMessage('تمام، لم أنفّذ أي تغيير.','assistant');});
     wrap.append(yes,no);messagesEl.appendChild(wrap);messagesEl.scrollTop=messagesEl.scrollHeight;
@@ -84,7 +111,7 @@
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
       panel.querySelector('#sanadSpeak').disabled=false;setStatus('الرد جاهز.');
-      const action=classifyAction(text);if(action)askActionConfirmation(action);
+      const action=classifyAction(text);if(action)askActionConfirmation(action,text);
     }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند. تأكدي من تفعيل Anonymous Sign-ins ونشر وظيفة sanad وضبط GEMINI_API_KEY.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
     finally{panel.querySelector('#sanadSend').disabled=false;}
   }
