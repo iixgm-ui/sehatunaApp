@@ -83,12 +83,12 @@
   function fillAppointmentFromText(text){
     const t=text||'';
     const clinicMatch=t.match(/(?:عيادة|قسم)\s+([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|في مستشفى|بمستشفى|على الساعة)|[،.]|$)/);
-    const hospitalMatch=t.match(/(?:في|ب|بمستشفى)\s*(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم|على الساعة)|[،.]|$)/);
+    const hospitalMatch=t.match(/(?:في\s+|ب\s+|بمستشفى\s*)?(مستشفى|مجمع|مركز)\s*([^،.]+?)(?=\s+(?:يوم|بتاريخ|الساعة|عيادة|قسم|على الساعة)|[،.]|$)/);
     const clinic=document.getElementById('apptClinic'),hospital=document.getElementById('apptHospital'),date=document.getElementById('apptDate'),time=document.getElementById('apptTime'),owner=document.getElementById('apptOwner');
     if(clinicMatch&&clinic)clinic.value=clinicMatch[1].trim();
     if(hospitalMatch&&hospital)hospital.value=((hospitalMatch[1]||'')+' '+hospitalMatch[2]).trim();
-    const who=t.match(/(?:ل|حق)\s*(أمي|الوالدة|أبوي|الوالد|أخوي|الأخ|أختي|أخت|بنتي|الابنة)/);
-    if(who&&owner){const map={'أمي':'mother','الوالدة':'mother','أبوي':'father','الوالد':'father','أخوي':'bro','الأخ':'bro','بنتي':'daughter','الابنة':'daughter'};if(map[who[1]])owner.value=map[who[1]];}
+    const who=t.match(/(?:ل|حق|موعد\s+)?\s*(عبدالله|ابوي|أبوي|الوالد|والدي|بابا|أمي|امي|الوالدة|والدتي|نورة|أخوي|اخوي|أحمد|احمد|الأخ|أختي|اختي|أخت|بنتي|ليلى|الابنة|سارة|أنا)/);
+    if(who&&owner){const map={'عبدالله':'father','ابوي':'father','أبوي':'father','الوالد':'father','والدي':'father','بابا':'father','أمي':'mother','امي':'mother','الوالدة':'mother','والدتي':'mother','نورة':'mother','أخوي':'bro','اخوي':'bro','أحمد':'bro','احمد':'bro','الأخ':'bro','أختي':'sister','اختي':'sister','أخت':'sister','بنتي':'daughter','ليلى':'daughter','الابنة':'daughter','سارة':'me','أنا':'me'};if(map[who[1]])owner.value=map[who[1]];}
     const weekdays={'الأحد':0,'الاحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الاربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
     const wm=t.match(/(?:يوم\s+)?(الأحد|الاحد|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)/);
     const base=new Date();let d=new Date(base.getFullYear(),base.getMonth(),base.getDate());
@@ -98,7 +98,7 @@
     const explicit=t.match(/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
     if(explicit){let yy=explicit[3]?Number(explicit[3]):d.getFullYear();if(yy<100)yy+=2000;d=new Date(yy,Number(explicit[2])-1,Number(explicit[1]));}
     if((wm||/بكرة|غدا|غداً|بعد بكرة|بعد غد/.test(t)||explicit)&&date)date.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const tm=t.match(/(?:الساعة|على الساعة|وقت)\s*(\d{1,2})(?::(\d{2}))?\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)?|(\d{1,2}):(\d{2})/);
+    const tm=t.match(/(?:الساعة|على الساعة|وقت)?\s*(\d{1,2})(?::(\d{2}))?\s*(صباح(?:اً|ا)?|الصباح|مساء(?:اً|ا)?|المساء|ظهر|الظهر)?|(\d{1,2}):(\d{2})/);
     if(tm&&time){let hh=Number(tm[1]||tm[4]),mm=tm[2]||tm[5]||'00',period=tm[3]||'';if(/مساء|المساء|ظهر|الظهر/.test(period)&&hh<12)hh+=12;if(/صباح|الصباح/.test(period)&&hh===12)hh=0;time.value=String(hh).padStart(2,'0')+':'+mm;}
     return {clinic:clinic?.value||'',hospital:hospital?.value||'',date:date?.value||'',time:time?.value||''};
   }
@@ -207,10 +207,12 @@
     const text=input.value.trim();if(!text)return;
     const sendBtn=panel.querySelector('#sanadSend');if(sendBtn.disabled)return;
     input.value='';addMessage(text,'user');
-    const local=localAnswer(text);
-    if(local){addMessage(local,'assistant');history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);setStatus('تمت قراءة بيانات التطبيق.');return;}
+    // Priority 1: explicit action commands. Never let local query logic intercept them.
     const action=classifyAction(text);
     if(action){askActionConfirmation(action,text);setStatus('بانتظار تأكيدك.');return;}
+    // Priority 2: local data queries. Follow-up detection is handled only inside a known query context.
+    const local=localAnswer(text);
+    if(local){addMessage(local,'assistant');history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);setStatus('تمت قراءة بيانات التطبيق.');return;}
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
     history.push({role:'user',content:text});history=history.slice(-10);setStatus('سند يكتب الآن...');sendBtn.disabled=true;
     try{
