@@ -186,14 +186,16 @@
       lastLocalIntent='appointments';
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
       if(ownerFilter)lastApptOwner=ownerFilter;else if(/^(كلهم|الجميع|كل افراد|العائلة|الاسرة)/.test(t))lastApptOwner=null;
+      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter&&!/(اليوم|اسبوع)/.test(t))lastApptPeriod='all';
+      const effectivePeriod=todayQ?'today':weekQ?'week':lastApptPeriod;
       const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>!x.isPast);
       if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
-      if(todayQ)arr=arr.filter(x=>x.date===today);
-      if(weekQ){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
+      if(effectivePeriod==='today')arr=arr.filter(x=>x.date===today);
+      if(effectivePeriod==='week'){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
       arr.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
       if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
-      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:todayQ?'مواعيد اليوم':weekQ?'مواعيد هذا الأسبوع':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
+      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
     const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
     if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
