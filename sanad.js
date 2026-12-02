@@ -153,11 +153,13 @@
   function localAnswer(text){
     const raw=String(text||'');
     const norm=s=>String(s||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.،,:;]/g,' ').replace(/\s+/g,' ').trim();
-    const t=norm(raw);
+    const t=norm(raw).replace(/\u0640/g,'');
+    // Convert common Arabic-Indic digits before matching stored ISO dates.
+    const westernDigits=t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
     const appts=readLocal('sehatna_user_appts_v1')||[], meds=readLocal('sehatna_user_meds_v1')||[], reports=readLocal('sehatna_user_reports_v1')||[], prefs=readLocal('sehatna_user_prefs_v1')||{};
     const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     const months={'يناير':1,'فبراير':2,'مارس':3,'ابريل':4,'أبريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'اغسطس':8,'أغسطس':8,'سبتمبر':9,'اكتوبر':10,'أكتوبر':10,'نوفمبر':11,'ديسمبر':12};
-    function dateISO(v){if(!v)return '';let s=norm(v),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
+    function dateISO(v){if(!v)return '';let s=norm(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
     function dateLabel(iso){if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(y,m-1,d));}
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
     const seen=new Set(), combined=[...appts,...dom];
@@ -181,21 +183,25 @@
     );
     const todayQ=(isApptQuery||followup)&&/اليوم/.test(t);
     const weekQ=(isApptQuery||followup)&&/(هذا الاسبوع|هالاسبوع|الاسبوع|اسبوع)/.test(t);
+    const pastQ=(isApptQuery||followup)&&/(الماضي|الماضية|السابق|السابقة|قبل|القديمة)/.test(t);
     const allQ=isApptQuery||followup;
     if(allQ){
       lastLocalIntent='appointments';
-      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
+      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(pastQ)lastApptPeriod='past';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
       if(ownerFilter)lastApptOwner=ownerFilter;else if(/^(كلهم|الجميع|كل افراد|العائلة|الاسرة)/.test(t))lastApptOwner=null;
-      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter&&!/(اليوم|اسبوع)/.test(t))lastApptPeriod='all';
-      const effectivePeriod=todayQ?'today':weekQ?'week':lastApptPeriod;
+      const effectivePeriod=todayQ?'today':weekQ?'week':pastQ?'past':lastApptPeriod;
       const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>effectivePeriod==='past'?x.date<today:x.date>=today);
       if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
       if(effectivePeriod==='today')arr=arr.filter(x=>x.date===today);
       if(effectivePeriod==='week'){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
+      if(effectivePeriod==='past')arr=arr.filter(x=>x.date<today);
+      const weekdayNames=['الاحد','الاثنين','الثلاثاء','الاربعاء','الخميس','الجمعة','السبت'];
+      const requestedWeekday=weekdayNames.find(day=>t.includes(day));
+      if(followup&&requestedWeekday){const dayIndex=weekdayNames.indexOf(requestedWeekday);arr=arr.filter(x=>new Date(x.date+'T00:00:00').getDay()===dayIndex);}
       arr.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
-      if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
-      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
+      if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':pastQ||effectivePeriod==='past'?'الماضية':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
+      return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectivePeriod==='past'?'مواعيدك السابقة':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
     const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
     if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
