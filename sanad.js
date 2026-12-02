@@ -281,7 +281,7 @@
       if(error)throw error;
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
-      setStatus('الرد جاهز.');if(voiceMode)speakText(reply);
+      setStatus('الرد جاهز.');
     }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند الآن. جربي مرة ثانية أو استخدمي أزرار التطبيق.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
     finally{sendBtn.disabled=false;}
   }
