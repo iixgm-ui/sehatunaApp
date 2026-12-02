@@ -36,20 +36,29 @@
     <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
-  let history=[], lastReply='', recognition=null, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all', lastApptOwner=null;
+  let history=[], lastReply='', recognition=null, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all', lastApptOwner=null, lastMedOwner='me';
   const addMessage=(text,role)=>{
     const el=document.createElement('div');el.className='sanad-msg '+role;
-    if(typeof text==='string'&&text.startsWith('[[SANAD_APPT_CARDS]]')){
+    if(typeof text==='string'&&(text.startsWith('[[SANAD_APPT_CARDS]]')||text.startsWith('[[SANAD_MED_CARDS]]'))){
       try{
-        const items=JSON.parse(text.slice('[[SANAD_APPT_CARDS]]'.length));
+        const isMed=text.startsWith('[[SANAD_MED_CARDS]]');
+        const marker=isMed?'[[SANAD_MED_CARDS]]':'[[SANAD_APPT_CARDS]]';
+        const items=JSON.parse(text.slice(marker.length));
         el.classList.add('sanad-card-list');
-        const heading=document.createElement('div');heading.className='sanad-list-heading';heading.textContent=items.heading||'مواعيدك';el.appendChild(heading);
+        const heading=document.createElement('div');heading.className='sanad-list-heading';heading.textContent=items.heading||(isMed?'أدويتك':'مواعيدك');el.appendChild(heading);
         (items.items||[]).forEach(a=>{
           const card=document.createElement('article');card.className='sanad-appt-card';
-          const date=document.createElement('div');date.className='sanad-appt-date';date.textContent=a.dateLabel||'موعد';card.appendChild(date);
-          const name=document.createElement('div');name.className='sanad-appt-name';name.textContent=a.clinic||'موعد طبي';card.appendChild(name);
-          const details=document.createElement('div');details.className='sanad-appt-details';
-          const bits=[a.time,a.hospital,a.doctor,a.ownerLabel].filter(Boolean);details.textContent=bits.join(' • ')||'التفاصيل غير مكتملة';card.appendChild(details);
+          if(isMed){
+            const name=document.createElement('div');name.className='sanad-appt-name';name.textContent=a.name||'دواء';card.appendChild(name);
+            const details=document.createElement('div');details.className='sanad-appt-details';
+            const bits=[a.dose,a.type,a.frequencyLabel,...(a.times||[])].filter(Boolean);
+            details.textContent=bits.join(' • ')||'لا توجد تفاصيل إضافية';card.appendChild(details);
+          }else{
+            const date=document.createElement('div');date.className='sanad-appt-date';date.textContent=a.dateLabel||'موعد';card.appendChild(date);
+            const name=document.createElement('div');name.className='sanad-appt-name';name.textContent=a.clinic||'موعد طبي';card.appendChild(name);
+            const details=document.createElement('div');details.className='sanad-appt-details';
+            const bits=[a.time,a.hospital,a.doctor,a.ownerLabel].filter(Boolean);details.textContent=bits.join(' • ')||'التفاصيل غير مكتملة';card.appendChild(details);
+          }
           el.appendChild(card);
         });
       }catch{el.textContent=String(text);}
@@ -58,7 +67,7 @@
   };
   const setStatus=t=>{status.textContent=t;};
   function resetConversation(){
-    history=[];pendingAction=null;lastReply='';lastLocalIntent=null;lastApptPeriod='all';lastApptOwner=null;
+    history=[];pendingAction=null;lastReply='';lastLocalIntent=null;lastApptPeriod='all';lastApptOwner=null;lastMedOwner='me';
     messagesEl.innerHTML='';
     addMessage('هلا، أنا سند 🌿\\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.','assistant');
     panel.querySelector('#sanadSpeak').disabled=true;
@@ -214,9 +223,15 @@
     const allMeds=[...medMap.values()];
     const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|دواء|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<45);
     if(medQuery){
+      const explicitSelf=/(ادويتي|دواءاتي|علاجي|علاجاتي|لي انا|انا)/.test(t);
+      if(ownerFilter)lastMedOwner=ownerFilter;
+      else if(explicitSelf||/^(وش|ايش|ابي|ابغى|اعرض|ورني)?\\s*(ادويتي|ادويه|الادويه|الدواء)/.test(t))lastMedOwner='me';
+      else if(lastLocalIntent!=='medications')lastMedOwner='me';
+      const effectiveMedOwner=ownerFilter||lastMedOwner||'me';
       lastLocalIntent='medications';
-      const valid=allMeds.filter(m=>m&&m.name&&(!ownerFilter||m.owner===ownerFilter||norm(m.ownerLabel).includes(norm(people[ownerFilter]?.[0]||''))));
-      return valid.length?'الأدوية الظاهرة والمسجلة'+(ownerFilter?' لـ '+(people[ownerFilter]?.[0]||'الشخص المحدد'):'')+':\\n'+valid.map(m=>'• '+m.name+(m.dose?' — '+m.dose:'')+(m.frequencyLabel?'، '+m.frequencyLabel:'')+(m.times?.length?'، '+m.times.join(' و'):'')+(m.ownerLabel?' ('+m.ownerLabel+')':'')).join('\\n'):'ما لقيت أدوية مسجلة أو ظاهرة'+(ownerFilter?' لـ '+(people[ownerFilter]?.[0]||'الشخص المحدد'):'')+' في التطبيق.';
+      const valid=allMeds.filter(m=>m&&m.name&&(m.owner===effectiveMedOwner||norm(m.ownerLabel).includes(norm(people[effectiveMedOwner]?.[0]||''))));
+      if(!valid.length)return 'ما لقيت أدوية مسجلة لـ '+(people[effectiveMedOwner]?.[0]||'الشخص المحدد')+'.';
+      return '[[SANAD_MED_CARDS]]'+JSON.stringify({heading:effectiveMedOwner==='me'?'أدويتك المسجلة': 'أدوية '+(people[effectiveMedOwner]?.[0]||'الشخص المحدد'),items:valid.map(m=>({name:m.name,dose:m.dose||'',type:m.type||'',frequencyLabel:m.frequencyLabel||m.frequency||'',times:m.times||[]}))});
     }
     const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment)/.test(t);
     // Treat only clearly referential wording as a continuation; do not inherit context for every short message.
