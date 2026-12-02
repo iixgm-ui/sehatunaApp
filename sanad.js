@@ -189,7 +189,7 @@
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(isApptQuery&&!ownerFilter&&!/(اليوم|اسبوع)/.test(t))lastApptPeriod='all';
       const effectivePeriod=todayQ?'today':weekQ?'week':lastApptPeriod;
       const effectiveOwner=ownerFilter||lastApptOwner;
-      let arr=list.filter(x=>!x.isPast);
+      let arr=list.filter(x=>effectivePeriod==='past'?x.date<today:x.date>=today);
       if(effectiveOwner)arr=arr.filter(x=>{const owner=norm(x.owner||'');const label=norm(x.ownerLabel||'');const aliases=people[effectiveOwner].map(norm);return owner===effectiveOwner||aliases.some(a=>label.includes(a))||({'father':['father'],'bro':['bro'],'mother':['mother'],'daughter':['daughter'],'me':['me']}[effectiveOwner]||[]).some(a=>owner.includes(a));});
       if(effectivePeriod==='today')arr=arr.filter(x=>x.date===today);
       if(effectivePeriod==='week'){const end=new Date(now);end.setDate(end.getDate()+7);arr=arr.filter(x=>{const d=new Date(x.date+'T00:00:00');return d>=new Date(today+'T00:00:00')&&d<=end;});}
