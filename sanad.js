@@ -17,7 +17,7 @@
   .sanad-appt-name{font-size:13px;font-weight:800;color:#263b32;margin-bottom:4px}
   .sanad-appt-details{font-size:11.5px;color:#63776d;line-height:1.65}
   .sanad-quick{display:flex;gap:7px;padding:0 12px 9px;flex-wrap:wrap}.sanad-quick button,.sanad-actions button{border:1px solid #cce8dc;border-radius:999px;padding:7px 10px;background:#fff;color:#167653;font-size:11px;cursor:pointer}
-  .sanad-actions{display:none}.sanad-voice{border:1px solid #cce8dc;border-radius:12px;background:#fff;color:#167653;width:46px;min-width:46px;font-size:19px;cursor:pointer}.sanad-voice.active{background:#e4f7ee;border-color:#18a879;box-shadow:0 0 0 2px #18a87922}.sanad-voice:disabled{opacity:.5}
+  .sanad-actions{display:none}.sanad-voice{border:1px solid #cce8dc;border-radius:14px;background:#f3fbf7;color:#167653;width:48px;min-width:48px;height:44px;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}.sanad-voice svg{width:23px;height:23px;display:block}.sanad-voice.active{background:#16a879;border-color:#128765;color:#fff;box-shadow:0 0 0 3px #18a87922;animation:sanadPulse 1.6s infinite}.sanad-voice:disabled{opacity:.5}@keyframes sanadPulse{0%,100%{box-shadow:0 0 0 0 #18a87944}50%{box-shadow:0 0 0 6px #18a87900}}
   .sanad-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #e8f1ec;background:#fff}.sanad-compose textarea{flex:1;resize:none;min-height:42px;max-height:100px;border:1px solid #d6e8df;border-radius:13px;padding:10px;font:inherit;font-size:13px;outline-color:var(--sanad-green);background:#fbfdfc}.sanad-send{border:0;border-radius:12px;background:var(--sanad-green);color:white;padding:0 14px;font-weight:700;min-width:58px}.sanad-send:disabled{opacity:.55}.sanad-status{font-size:10.5px;color:#7c9187;padding:0 13px 7px}.sanad-confirm{display:flex;gap:8px;padding:8px 12px}.sanad-confirm button{flex:1;border:0;border-radius:11px;padding:9px;background:var(--sanad-green);color:#fff}.sanad-confirm button:last-child{background:#eef2ef;color:#44554c}
   @media(max-width:480px){.sanad-panel{left:8px;width:calc(100vw - 16px);bottom:calc(132px + env(safe-area-inset-bottom));height:min(590px,calc(100dvh - 160px));border-radius:21px}.sanad-launch{left:12px}}
   `;
@@ -32,7 +32,7 @@
     <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.</div></div>
     <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي</button><button type="button">أدويتي</button><button type="button">إضافة موعد</button></div>
     <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
-    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-voice" id="sanadVoice" type="button" aria-label="تشغيل المحادثة الصوتية" title="تشغيل المحادثة الصوتية">〽</button><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
+    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-voice" id="sanadVoice" type="button" aria-label="تشغيل المحادثة الصوتية" title="تشغيل المحادثة الصوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"></path><path d="M2 9v6M22 9v6" opacity=".65"></path></svg></button><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
   let history=[], lastReply='', recognition=null, voiceMode=false, isSpeaking=false, currentAudio=null, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all', lastApptOwner=null, lastMedOwner='me';
@@ -265,6 +265,19 @@
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;
   }
+  async function invokeSanad(body){
+    const client=window.sehatnaSupabase;
+    if(!client)throw new Error('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    const accessToken=sessionData?.session?.access_token;
+    if(!accessToken)throw new Error('انتهت جلسة الدخول. سجّلي الخروج ثم الدخول مرة أخرى.');
+    return client.functions.invoke('sanad',{
+      body,
+      headers:{Authorization:`Bearer ${accessToken}`}
+    });
+  }
+
   async function send(){
     const text=input.value.trim();if(!text)return;
     const sendBtn=panel.querySelector('#sanadSend');if(sendBtn.disabled)return;
@@ -277,7 +290,7 @@
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
     history.push({role:'user',content:text});history=history.slice(-10);setStatus('سند يكتب الآن...');sendBtn.disabled=true;
     try{
-      const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{messages:history}});
+      const {data,error}=await invokeSanad({messages:history});
       if(error)throw error;
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
@@ -292,11 +305,11 @@
 
   async function speakText(text){
     const spoken=String(text||'').replace(/\\[\\[SANAD_[A-Z_]+\\]\\][\\s\\S]*/,'').trim().slice(0,1900);
-    if(!spoken||!window.sehatnaSupabase)return;
+    if(!spoken)return;
     if(recognition){try{recognition.stop();}catch(_){}recognition=null;}
     isSpeaking=true;setStatus('سند يتحدث...');
     try{
-      const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{action:'speak',text:spoken}});
+      const {data,error}=await invokeSanad({action:'speak',text:spoken});
       if(error)throw error;
       if(!data?.audioBase64)throw new Error('No audio returned');
       const binary=atob(data.audioBase64),bytes=new Uint8Array(binary.length);
