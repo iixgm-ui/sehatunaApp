@@ -174,10 +174,10 @@
     }
     let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
     const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment|متى|القادم|القادمة)/.test(t);
+    // Treat only clearly referential wording as a continuation; do not inherit context for every short message.
     const followup=!!lastLocalIntent&&(
-      t.length<70 ||
-      /^(طيب|تمام|بس|فقط|لا|اقصد|يعني|له|لها|حق|عندها|عنده|وال|طيب و|وش|ايش|متى|كيف|هذا|هذي|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد)/.test(t) ||
-      /(لا اقصد|قصدي|بدل|غير|صحح|عدّل|عدل|تعديل|نفس|كمان|ايضا|بعدها|التالي|القادم)/.test(t)
+      /^(طيب|تمام|بس|لا اقصد|اقصد|يعني|له|لها|حقه|حقها|عندها|عنده|وال|و|هذي|هذا|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد|الخميس|الاربعاء|الاثنين|الثلاثاء|السبت|الاحد|الجمعة)/.test(t) ||
+      /(لا اقصد|قصدي|بدل|غير|تصحيح|نفس|كمان|ايضا|بعدها|التالي|القادم|الماضي|الماضية)/.test(t)
     );
     const todayQ=(isApptQuery||followup)&&/اليوم/.test(t);
     const weekQ=(isApptQuery||followup)&&/(هذا الاسبوع|هالاسبوع|الاسبوع|اسبوع)/.test(t);
