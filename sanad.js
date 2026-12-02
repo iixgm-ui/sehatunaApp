@@ -153,11 +153,13 @@
   function localAnswer(text){
     const raw=String(text||'');
     const norm=s=>String(s||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/[؟?!.،,:;]/g,' ').replace(/\s+/g,' ').trim();
-    const t=norm(raw);
+    const t=norm(raw).replace(/\u0640/g,'');
+    // Convert common Arabic-Indic digits before matching stored ISO dates.
+    const westernDigits=t.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
     const appts=readLocal('sehatna_user_appts_v1')||[], meds=readLocal('sehatna_user_meds_v1')||[], reports=readLocal('sehatna_user_reports_v1')||[], prefs=readLocal('sehatna_user_prefs_v1')||{};
     const now=new Date(), today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
     const months={'يناير':1,'فبراير':2,'مارس':3,'ابريل':4,'أبريل':4,'مايو':5,'يونيو':6,'يونيه':6,'يوليو':7,'يوليه':7,'اغسطس':8,'أغسطس':8,'سبتمبر':9,'اكتوبر':10,'أكتوبر':10,'نوفمبر':11,'ديسمبر':12};
-    function dateISO(v){if(!v)return '';let s=norm(v),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
+    function dateISO(v){if(!v)return '';let s=norm(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');m=s.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');m=s.match(/(\d{1,2})\s+([\u0600-\u06FF]+)\s+(\d{4})/);if(m&&months[m[2]])return m[3]+'-'+String(months[m[2]]).padStart(2,'0')+'-'+m[1].padStart(2,'0');if(s.includes('اليوم'))return today;if(/غدا/.test(s)){let d=new Date(now);d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return '';}
     function dateLabel(iso){if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return new Intl.DateTimeFormat('ar-SA',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date(y,m-1,d));}
     const dom=[...document.querySelectorAll('.item-card[data-appt-id]')].map(c=>({id:c.dataset.apptId,clinic:c.querySelector('.card-title')?.textContent.trim()||'',doctor:c.querySelector('.card-sub')?.textContent.trim()||'',time:c.querySelector('.time-pill')?.textContent.trim()||'',date:dateISO(c.querySelector('.date-pill')?.textContent||''),ownerLabel:c.querySelector('.person-tag')?.textContent.trim()||''}));
     const seen=new Set(), combined=[...appts,...dom];
@@ -174,21 +176,19 @@
     }
     let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
     const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment|متى|القادم|القادمة)/.test(t);
-    // Only treat a message as a follow-up when its wording signals continuation.
-    // A short unrelated message must not inherit the previous query.
+    // Treat only clearly referential wording as a continuation; do not inherit context for every short message.
     const followup=!!lastLocalIntent&&(
-      /^(طيب|تمام|بس|لا|اقصد|يعني|له|لها|عندها|عنده|وال|و|هذي|هذا|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد|الخميس|الاربعاء|الاثنين|الثلاثاء|السبت|الاحد|الجمعة)/.test(t) ||
+      /^(طيب|تمام|بس|لا اقصد|اقصد|يعني|له|لها|حقه|حقها|عندها|عنده|وال|و|هذي|هذا|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد|الخميس|الاربعاء|الاثنين|الثلاثاء|السبت|الاحد|الجمعة)/.test(t) ||
       /(لا اقصد|قصدي|بدل|غير|تصحيح|نفس|كمان|ايضا|بعدها|التالي|القادم|الماضي|الماضية)/.test(t)
     );
     const todayQ=(isApptQuery||followup)&&/اليوم/.test(t);
     const weekQ=(isApptQuery||followup)&&/(هذا الاسبوع|هالاسبوع|الاسبوع|اسبوع)/.test(t);
-    const pastQ=(isApptQuery||followup)&&/(الماضي|الماضية|السابق|السابقة|قبل|القديمه|القديمة)/.test(t);
+    const pastQ=(isApptQuery||followup)&&/(الماضي|الماضية|السابق|السابقة|قبل|القديمة)/.test(t);
     const allQ=isApptQuery||followup;
     if(allQ){
       lastLocalIntent='appointments';
       if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(pastQ)lastApptPeriod='past';else if(isApptQuery&&!ownerFilter)lastApptPeriod='all';
       if(ownerFilter)lastApptOwner=ownerFilter;else if(/^(كلهم|الجميع|كل افراد|العائلة|الاسرة)/.test(t))lastApptOwner=null;
-      if(todayQ)lastApptPeriod='today';else if(weekQ)lastApptPeriod='week';else if(pastQ)lastApptPeriod='past';else if(isApptQuery&&!ownerFilter&&!/(اليوم|اسبوع|الماضي|الماضية|السابق)/.test(t))lastApptPeriod='all';
       const effectivePeriod=todayQ?'today':weekQ?'week':pastQ?'past':lastApptPeriod;
       const effectiveOwner=ownerFilter||lastApptOwner;
       let arr=list.filter(x=>effectivePeriod==='past'?x.date<today:x.date>=today);
@@ -203,15 +203,8 @@
       if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':pastQ||effectivePeriod==='past'?'الماضية':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
       return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectivePeriod==='past'?'مواعيدك السابقة':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
-    const medQuery=/(ادويه|ادويتي|ادويتها|ادويته|دواءاتي|دواءها|دواءه|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||
-      (lastLocalIntent==='medications'&&/^(طيب|تمام|وال|و|له|لها|عنده|عندها|وش|ايش)/.test(t));
-    if(medQuery){
-      lastLocalIntent='medications';
-      const medOwner=ownerFilter||lastApptOwner;
-      let valid=meds.filter(m=>m&&m.name);
-      if(medOwner){const aliases=(people[medOwner]||[]).map(norm);valid=valid.filter(m=>String(m.owner||m.patientId||'').toLowerCase()===medOwner||aliases.some(a=>norm(m.ownerLabel||m.ownerName||m.patientName||'').includes(a)));}
-      return valid.length?'الأدوية المسجلة'+(medOwner?' لـ '+(people[medOwner]?.[0]||''):'')+':\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة'+(medOwner?' للشخص المحدد':'')+' في التطبيق.';
-    }
+    const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
+    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
     if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';}
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;
@@ -220,10 +213,9 @@
     const text=input.value.trim();if(!text)return;
     const sendBtn=panel.querySelector('#sanadSend');if(sendBtn.disabled)return;
     input.value='';addMessage(text,'user');
-    // Priority 1: explicit action commands. Never let local query logic intercept them.
+    // Explicit action intents must win over local read-only queries.
     const action=classifyAction(text);
     if(action){askActionConfirmation(action,text);setStatus('بانتظار تأكيدك.');return;}
-    // Priority 2: local data queries. Follow-up detection is handled only inside a known query context.
     const local=localAnswer(text);
     if(local){addMessage(local,'assistant');history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);setStatus('تمت قراءة بيانات التطبيق.');return;}
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
