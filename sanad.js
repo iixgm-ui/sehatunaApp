@@ -70,8 +70,10 @@
   panel.querySelector('#sanadClose').addEventListener('click',closePanel);
   function classifyAction(text){
     const t=text.toLowerCase();
+    if(/(?:احذف|حذف|الغاء|إلغاء|شيل|امسح).*(?:موعد|الحجز)|(?:موعد|الحجز).*(?:احذف|حذف|الغاء|إلغاء|شيل|امسح)/.test(t))return 'deleteAppointment';
+    if(/(?:احذف|حذف|شيل|امسح).*(?:دواء|علاج)|(?:دواء|علاج).*(?:احذف|حذف|شيل|امسح)/.test(t))return 'deleteMedication';
     if(/موعد جديد|أضف موعد|أضيف موعد|اضيف موعد|احجز موعد|إنشاء موعد|اضافة موعد|إضافة موعد/.test(t))return 'appointment';
-    if(/أضف دواء|أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء/.test(t))return 'medication';
+    if(/أضف دواء|أضيف دواء|اضيف دواء|إضافة دواء|اضافة دواء|دواء جديد|سجل دواء|أسجل دواء|ضيف دواء|سجل لي علاج/.test(t))return 'medication';
     if(/(?:أضف|إضافة|رفع|سجل).*(?:ملف|تقرير|تحليل|أشعة|وصفة)|(?:ملف|تقرير|تحليل|أشعة|وصفة).*(?:جديد|أضف|إضافة)/.test(t))return 'file';
     if(/أضف مريض|إضافة مريض|مريض جديد|أضيف فرد|إضافة فرد|أضف شخص/.test(t))return 'patient';
     if(/الإعدادات|تعديل بياناتي|تغيير بيانات الحساب/.test(t))return 'settings';
@@ -127,7 +129,7 @@
   }
   function askActionConfirmation(kind, sourceText){
     pendingAction=kind;pendingActionText=sourceText||'';
-    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',file:'فتح نموذج إضافة ملف طبي',patient:'فتح نموذج إضافة مريض',settings:'فتح الإعدادات',supporter:'فتح نموذج دعوة مساند',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
+    const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',deleteAppointment:'حذف الموعد المحدد',deleteMedication:'الانتقال إلى الأدوية لاختيار الدواء وحذفه',file:'فتح نموذج إضافة ملف طبي',patient:'فتح نموذج إضافة مريض',settings:'فتح الإعدادات',supporter:'فتح نموذج دعوة مساند',attendance:'الانتقال إلى صفحة المواعيد',dose:'الانتقال إلى صفحة الأدوية'};
     const wrap=document.createElement('div');wrap.className='sanad-confirm';
     const yes=document.createElement('button');yes.textContent='تأكيد';
     const no=document.createElement('button');no.textContent='إلغاء';
@@ -135,6 +137,15 @@
       let opened=false;
       if(kind==='appointment' && typeof window.openModal==='function'){['apptHospital','apptClinic','apptDoctor','apptDate','apptTime','apptEscortName'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const own=document.getElementById('apptOwner');if(own)own.value='me';const escort=document.getElementById('apptEscortNeeded');if(escort)escort.value='no';window.openModal('apptModal');const parsed=fillAppointmentFromText(pendingActionText);opened=true;addMessage('عبّيت الحقول اللي ذكرتيها فقط'+(parsed.clinic?' (العيادة: '+parsed.clinic+')':'')+(parsed.date?' (التاريخ: '+fmtDate(parsed.date)+')':'')+(parsed.time?' (الوقت: '+parsed.time+')':'')+'. راجعي كل التفاصيل، ولا تحفظين إلا بعد ما تتأكدين إنها صحيحة.','assistant');}
       else if(kind==='medication' && typeof window.openModal==='function'){['medName','medDose','medInstructions','medDuration'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});[['medType','حبوب'],['medMethod','عن طريق الفم'],['medFrequency','1'],['medFirstDoseTime','08:00'],['medOwner','me']].forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val;});window.openModal('medModal');fillMedicationFromText(pendingActionText);opened=true;addMessage('عبّيت فقط المعلومات اللي ذكرتيها. راجعي الاسم والجرعة وباقي التفاصيل قبل الحفظ، ولا أستنتج تعليمات دوائية من عندي.','assistant');}
+      else if(kind==='deleteAppointment'){
+        const result=typeof window.sanadDeleteAppointment==='function'?window.sanadDeleteAppointment(pendingActionText):{ok:false,reason:'تعذّر الوصول إلى قائمة المواعيد'};
+        if(result.ok){opened=true;addMessage('حددت الموعد المطابق. راجعي نافذة التأكيد؛ لن يُحذف إلا بعد موافقتك.','assistant');}
+        else {if(typeof window.navigateToPage==='function')window.navigateToPage('appts');opened=true;addMessage(result.reason||'افتحي المواعيد واختاري الموعد المطلوب حذفه من خياراته.','assistant');}
+      }
+      else if(kind==='deleteMedication'){
+        if(typeof window.navigateToPage==='function')window.navigateToPage('meds');
+        opened=true;addMessage('افتحي قائمة الأدوية واختاري الدواء المطلوب، ثم «حذف» وأكدي العملية. ما حذفت أي دواء لأن الاسم يحتاج تحديدًا.','assistant');
+      }
       else if(kind==='file' && typeof window.openModal==='function'){['fileTitle'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const dt=document.getElementById('fileDate');if(dt)dt.value='';window.openModal('fileModal');fillFileFromText(pendingActionText);opened=true;addMessage('عبّيت تفاصيل الملف اللي ذكرتيها. لازم تختارين الملف بنفسك قبل الحفظ.','assistant');}
       else if(kind==='settings' && typeof window.openModal==='function'){window.openModal('settingsModal');opened=true;}
       else if(kind==='supporter' && typeof window.openModal==='function'){window.openModal('inviteModal');opened=true;}
@@ -175,9 +186,12 @@
       }
     }
     let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
-    const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment|متى|القادم|القادمة)/.test(t);
+    // Check medication intent before appointments: "متى آخذ الدواء؟" is not an appointment query.
+    const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|دواء|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<45);
+    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
+    const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment)/.test(t);
     // Treat only clearly referential wording as a continuation; do not inherit context for every short message.
-    const followup=!!lastLocalIntent&&(
+    const followup=lastLocalIntent==='appointments'&&(
       /^(طيب|تمام|بس|لا اقصد|اقصد|يعني|له|لها|حقه|حقها|عندها|عنده|وال|و|هذي|هذا|هال|الاسبوع|اليوم|بكره|غدا|بعد بكرة|بعد غد|الخميس|الاربعاء|الاثنين|الثلاثاء|السبت|الاحد|الجمعة)/.test(t) ||
       /(لا اقصد|قصدي|بدل|غير|تصحيح|نفس|كمان|ايضا|بعدها|التالي|القادم|الماضي|الماضية)/.test(t)
     );
@@ -203,8 +217,6 @@
       if(!arr.length){const who=effectiveOwner?people[effectiveOwner][0]:'';const period=todayQ?'اليوم':weekQ?'هذا الأسبوع':pastQ||effectivePeriod==='past'?'الماضية':'القادمة';return who?'ما لقيت مواعيد مكتملة البيانات لـ '+who+' '+period+'.':'ما لقيت مواعيد مكتملة البيانات '+period+'.';}
       return '[[SANAD_APPT_CARDS]]'+JSON.stringify({heading:effectivePeriod==='today'?'مواعيد اليوم':effectivePeriod==='week'?'مواعيد هذا الأسبوع':effectivePeriod==='past'?'مواعيدك السابقة':effectiveOwner?'مواعيد '+people[effectiveOwner][0]:'مواعيدك القادمة',items:arr.map(x=>({...x,dateLabel:dateLabel(x.date)}))});
     }
-    const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<35);
-    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
     if(/(ملف|تقارير|تحاليل|اشعه|وصفات|الملفات الطبيه)/.test(t)){const valid=reports.filter(r=>r&&(r.title||r.type||r.date));return valid.length?'الملفات الطبية المسجلة:\n'+valid.map(r=>'• '+(r.title||'ملف')+' — '+(r.type||r.sub||'نوع غير محدد')+'، '+fmtDate(r.date)).join('\n'):'ما لقيت ملفات طبية مسجلة.';}
     if(/(بياناتي|معلومات حسابي|اسمي)/.test(t))return prefs.name?'اسمك المسجل: '+prefs.name:'ما لقيت بيانات اسم محفوظة.';
     return null;

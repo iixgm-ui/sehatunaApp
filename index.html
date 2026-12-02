@@ -12110,6 +12110,29 @@
   }
 
   // ── Appointment-card kebab (تعديل / حذف) ─────────────────
+  // Sanad can request deletion only when exactly one upcoming appointment matches.
+  // The existing delete handler keeps its own confirmation dialog and persistence path.
+  window.sanadDeleteAppointment = function (requestText) {
+    const normalize = value => String(value || '').toLowerCase()
+      .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي')
+      .replace(/[؟?!.،,:;]/g, ' ').replace(/\s+/g, ' ').trim();
+    const query = normalize(requestText)
+      .replace(/(?:من فضلك|لو سمحت|ممكن|احذف|حذف|الغاء|إلغاء|شيل|امسح|الموعد|موعدي|موعد|الحجز)/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    const cards = [...document.querySelectorAll('.page[data-page="appts"] .item-card[data-appt-id]')]
+      .filter(card => !card.closest('#apptsPastGrid'));
+    const matches = query ? cards.filter(card => normalize(card.textContent).includes(query)) : cards;
+    if (matches.length !== 1) {
+      if (!cards.length) return {ok:false, reason:'ما لقيت مواعيد قادمة قابلة للحذف.'};
+      return {ok:false, reason:matches.length ? 'لقيت أكثر من موعد محتمل. حددي اسم المستشفى أو العيادة أو التاريخ.' : 'ما لقيت موعدًا يطابق الوصف. حددي المستشفى أو العيادة أو التاريخ.'};
+    }
+    const menuButton = matches[0].querySelector('.med-kebab');
+    if (!menuButton) return {ok:false, reason:'ما ظهرت خيارات الموعد. افتحي صفحة المواعيد وحاولي من قائمة الخيارات.'};
+    menuButton.click();
+    document.getElementById('apptKebabDelete')?.click();
+    return {ok:true};
+  };
+
   const apptKebabPop = document.getElementById('apptKebabPop');
   let apptKebabTargetCard = null;
 
@@ -15797,7 +15820,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-integration.js"></script>
-<script src="sanad.js?v=20261201-rebuild"></script>
+<script src="sanad.js?v=20261202-medfix"></script>
 <script src="pwa.js"></script>
 
 </body>
