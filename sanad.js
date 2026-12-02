@@ -187,8 +187,37 @@
     }
     let ownerFilter=null;for(const [key,terms] of Object.entries(people)){if(terms.some(term=>t.includes(norm(term)))){ownerFilter=key;break;}}
     // Check medication intent before appointments: "متى آخذ الدواء؟" is not an appointment query.
+    // Medication cards are part of the page's initial HTML as well as local/cloud storage.
+    // Read the visible medication grid so Sanad sees demo/legacy cards that have no storage ID.
+    const medOwnerKeys={ 'person-saraa':'me','person-father':'father','person-bro':'bro','person-mother':'mother','person-daughter':'daughter' };
+    const domMeds=[...document.querySelectorAll('#medsGrid > .item-card')].map(card=>{
+      const ownerClass=[...card.classList].find(cls=>medOwnerKeys[cls]);
+      const sub=card.querySelector('.card-sub')?.textContent.trim()||'';
+      const parts=sub.split(/\\s*[•·]\\s*/);
+      return {
+        id:card.dataset.medId||'',
+        name:card.querySelector('.card-title')?.textContent.trim()||'',
+        type:parts[0]||'',
+        dose:parts.slice(1).join(' • ')||'',
+        frequencyLabel:card.querySelector('.card-meta strong')?.textContent.trim()||'',
+        times:[...card.querySelectorAll('.time-pill')].map(el=>el.textContent.trim()).filter(Boolean),
+        owner:medOwnerKeys[ownerClass]||'',
+        ownerLabel:card.querySelector('.person-tag')?.textContent.trim()||'',
+        instructions:''
+      };
+    }).filter(m=>m.name);
+    const medMap=new Map();
+    [...meds,...domMeds].forEach(m=>{
+      const key=m.id?'id:'+m.id:'name:'+norm(m.name)+'|'+(m.owner||norm(m.ownerLabel));
+      medMap.set(key,{...(medMap.get(key)||{}),...m});
+    });
+    const allMeds=[...medMap.values()];
     const medQuery=/(ادويه|ادويتي|دواءاتي|الدواء|الادويه|دواء|حبوب|علاجي|علاجاتي|جرعه|جرعات|متى اخذ)/.test(t)||(lastLocalIntent==='medications'&&t.length<45);
-    if(medQuery){lastLocalIntent='medications';const valid=meds.filter(m=>m&&m.name);return valid.length?'الأدوية المسجلة عندك:\\n'+valid.map(m=>'• '+m.name+' — '+(m.dose||'الجرعة غير محددة')+'، '+(m.frequencyLabel||m.frequency||'التكرار غير محدد')+(m.instructions?'، '+m.instructions:'')).join('\\n'):'ما لقيت أدوية مسجلة في التطبيق.';}
+    if(medQuery){
+      lastLocalIntent='medications';
+      const valid=allMeds.filter(m=>m&&m.name&&(!ownerFilter||m.owner===ownerFilter||norm(m.ownerLabel).includes(norm(people[ownerFilter]?.[0]||''))));
+      return valid.length?'الأدوية الظاهرة والمسجلة'+(ownerFilter?' لـ '+(people[ownerFilter]?.[0]||'الشخص المحدد'):'')+':\\n'+valid.map(m=>'• '+m.name+(m.dose?' — '+m.dose:'')+(m.frequencyLabel?'، '+m.frequencyLabel:'')+(m.times?.length?'، '+m.times.join(' و'):'')+(m.ownerLabel?' ('+m.ownerLabel+')':'')).join('\\n'):'ما لقيت أدوية مسجلة أو ظاهرة'+(ownerFilter?' لـ '+(people[ownerFilter]?.[0]||'الشخص المحدد'):'')+' في التطبيق.';
+    }
     const isApptQuery=/(موعد|مواعيد|جدول|حجز|عياده|appointment)/.test(t);
     // Treat only clearly referential wording as a continuation; do not inherit context for every short message.
     const followup=lastLocalIntent==='appointments'&&(
