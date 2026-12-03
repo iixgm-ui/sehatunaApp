@@ -39,10 +39,7 @@ Deno.serve(async (req) => {
     const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}";
     const publishableKeys = JSON.parse(publishableKeysRaw);
     const publishableKey = publishableKeys.default || Deno.env.get("SUPABASE_ANON_KEY");
-    const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
     if (!supabaseUrl || !publishableKey) throw new Error("Supabase function environment is incomplete");
-    if (!geminiKey) return Response.json({ error: "مفتاح Gemini غير مضبوط في أسرار Supabase." }, { status: 503, headers: corsHeaders });
 
     const supabase = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: userData, error: userError } = await supabase.auth.getUser(token);
@@ -82,6 +79,10 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+    if (!geminiKey) return Response.json({ error: "مفتاح Gemini غير مضبوط في أسرار Supabase." }, { status: 503, headers: corsHeaders });
+
     const messages = Array.isArray(body.messages) ? body.messages.slice(-10) : [];
     if (!messages.length) return Response.json({ error: "Message required" }, { status: 400, headers: corsHeaders });
     const cleanMessages = messages.map((m: any) => ({
@@ -91,7 +92,7 @@ Deno.serve(async (req) => {
 
     const conversation = cleanMessages.map((m: any) =>
       (m.role === "assistant" ? "سند: " : "المستخدم: ") + m.content
-    ).join("\\n\\n");
+    ).join("\n\n");
 
     const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
       .flatMap((step: any) => step.content || [])
       .filter((part: any) => part.type === "text")
       .map((part: any) => part.text)
-      .join("\\n");
+      .join("\n");
     if (!reply) throw new Error("Empty assistant response");
     return Response.json({ reply }, { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
