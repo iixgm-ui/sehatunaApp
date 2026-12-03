@@ -30,9 +30,9 @@ Deno.serve(async(req)=>{
   const contents=messages.filter((m:any)=>(m.role==="user"||m.role==="assistant")&&typeof m.content==="string").map((m:any)=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content.slice(0,1600)}]}));
   if(!contents.length||contents[contents.length-1].role!=="user")return new Response(JSON.stringify({error:"A user message is required"}),{status:400,headers:{...cors,"Content-Type":"application/json"}});
   const context=body.context&&typeof body.context==="object"?"\n\nسياق محدود من التطبيق، استخدمه فقط إذا كان ذا صلة بالسؤال:\n"+JSON.stringify(body.context).slice(0,12000):"";
-  const result=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:instructions+context}]},contents,generationConfig:{temperature:0.45,topP:0.9,maxOutputTokens:900}})});
+  const result=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:instructions+context}]},contents,generationConfig:{temperature:0.45,topP:0.9,maxOutputTokens:900}})});
   const json=await result.json();
-  if(!result.ok){console.error("Gemini error status",result.status);return new Response(JSON.stringify({error:"The assistant is temporarily unavailable"}),{status:502,headers:{...cors,"Content-Type":"application/json"}});}
+  if(!result.ok){console.error("Gemini error status",result.status,"message",String(json?.error?.message||"").slice(0,300));return new Response(JSON.stringify({error:"The assistant is temporarily unavailable"}),{status:502,headers:{...cors,"Content-Type":"application/json"}});}
   const reply=(json?.candidates?.[0]?.content?.parts||[]).map((p:any)=>p.text||"").join("").trim();
   if(!reply)throw new Error("Empty Gemini response");
   return new Response(JSON.stringify({reply}),{status:200,headers:{...cors,"Content-Type":"application/json"}});
