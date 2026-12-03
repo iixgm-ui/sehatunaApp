@@ -267,15 +267,24 @@
   }
   async function invokeSanad(body){
     const client=window.sehatnaSupabase;
-    if(!client)throw new Error('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');
+    const cfg=window.SEHATUNA_SUPABASE_CONFIG||{};
+    if(!client||!cfg.url||!cfg.publishableKey)throw new Error('تعذّر تحميل إعدادات الاتصال الآمن. حدّثي الصفحة.');
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
-    if(sessionError)throw sessionError;
+    if(sessionError)throw new Error('تعذّر قراءة جلسة الدخول. سجّلي الدخول مجددًا.');
     const accessToken=sessionData?.session?.access_token;
-    if(!accessToken)throw new Error('انتهت جلسة الدخول. سجّلي الخروج ثم الدخول مرة أخرى.');
-    return client.functions.invoke('sanad',{
-      body,
-      headers:{Authorization:`Bearer ${accessToken}`}
+    if(!accessToken)throw new Error('لا توجد جلسة دخول فعّالة في صحتنا. سجّلي الدخول من شاشة الحساب.');
+    const response=await fetch(cfg.url.replace(/\\/$/,'')+'/functions/v1/sanad',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'apikey':cfg.publishableKey,
+        'Authorization':'Bearer '+accessToken
+      },
+      body:JSON.stringify(body)
     });
+    const data=await response.json().catch(()=>({error:'استجابة غير مفهومة من خدمة سند.'}));
+    if(!response.ok)throw new Error(data.error||data.message||('تعذّر الاتصال بسند (HTTP '+response.status+').'));
+    return {data,error:null};
   }
 
   async function send(){
@@ -295,7 +304,7 @@
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
       setStatus('الرد جاهز.');
-    }catch(e){console.error('Sanad error',e);addMessage('تعذّر الاتصال بسند الآن. جربي مرة ثانية أو استخدمي أزرار التطبيق.','assistant');setStatus('تعذّر الاتصال بالخدمة.');}
+    }catch(e){console.error('Sanad error',e);const message=e?.message||'تعذّر الاتصال بالخدمة.';addMessage(message,'assistant');setStatus(message);}
     finally{sendBtn.disabled=false;}
   }
   panel.querySelector('#sanadSend').addEventListener('click',send);
