@@ -21,10 +21,11 @@ function reset(){history=[];stopReading();if(recognition){try{recognition.stop()
 function close(){panel.classList.remove('sn-open');reset();}
 launch.addEventListener('click',()=>{panel.classList.add('sn-open');input.focus();});
 panel.querySelector('.sn-close').addEventListener('click',close);
+function normalizeArabic(value){return String(value||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْ]/g,'').trim();}
 function appContext(text){
- const t=String(text||'').toLowerCase(),ap=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب/.test(t),md=/دواء|ادوية|أدوية|علاج|جرعة|جرعات|حبوب|دوائي|أدويتي/.test(t);
+ const t=normalizeArabic(text),ap=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب/.test(t),md=/دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي|دوائيه/.test(t);
  if(!ap&&!md)return null;
- let owner=null;const aliases={me:/أنا|لي|أدويتي|مواعيدي/,father:/الوالد|أبوي|بابا|عبدالله/,bro:/أحمد|أخوي|الأخ/,mother:/الوالدة|أمي|ماما|نورة/,daughter:/ليلى|الابنة|بنتي/};
+ let owner=null;const aliases={me:/انا|لي|ادويتي|مواعيدي|دوائي/,father:/الوالد|ابوي|بابا|عبدالله/,bro:/احمد|اخوي|الاخ/,mother:/الوالدة|امي|ماما|نورة/,daughter:/ليلى|الابنة|بنتي/};
  for(const [k,re] of Object.entries(aliases)){if(re.test(t)){owner=k;break;}}
  const allRequested=/الكل|كلهم|جميع|جميعهم/.test(t);
  const c={availablePeople:Object.entries(PEOPLE).map(([key,name])=>({key,name})),requestedOwner:owner,needsPersonChoice:!owner&&!allRequested,appointments:[],medications:[]};
@@ -62,7 +63,7 @@ function appContext(text){
 }
 function renderDataCards(context,question){
  if(!context)return;
- const showAp=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب/.test(question),showMed=/دواء|ادوية|أدوية|علاج|جرعة|جرعات|حبوب|دوائي|أدويتي/.test(question);
+ const q=normalizeArabic(question),showAp=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب/.test(q),showMed=/دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(q);
  const groups=[];
  if(showAp&&context.appointments?.length)groups.push({title:'مواعيدك',items:context.appointments,kind:'appointment'});
  if(showMed&&context.medications?.length)groups.push({title:'أدويتك',items:context.medications,kind:'medication'});
