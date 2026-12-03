@@ -22,13 +22,26 @@ function close(){panel.classList.remove('sn-open');reset();}
 launch.addEventListener('click',()=>{panel.classList.add('sn-open');input.focus();});
 panel.querySelector('.sn-close').addEventListener('click',close);
 function normalizeArabic(value){return String(value||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْ]/g,'').trim();}
+function registeredFamily(){
+ const found=new Map();
+ document.querySelectorAll('.supporter-card[class*="person-"],.item-card[class*="person-"]').forEach(el=>{
+  const key=el.dataset.personKey||Object.keys(PEOPLE).find(k=>el.classList.contains('person-'+(k==='me'?'saraa':k))||el.classList.contains('person-'+k));
+  if(!key||key==='me'||found.has(key))return;
+  const name=(el.querySelector('.sup-name')?.childNodes?.[0]?.textContent||el.querySelector('.person-tag')?.textContent||PEOPLE[key]||'').trim();
+  const role=el.querySelector('.sup-name .role')?.textContent?.trim()||'';
+  const aliases=[name,role].filter(Boolean);
+  const normalized=normalizeArabic(name);
+  normalized.replace(/[()]/g,' ').split(/\\s+/).filter(w=>w.length>1).forEach(w=>aliases.push(w));
+  found.set(key,{key,name:name||PEOPLE[key]||key,role,aliases:[...new Set(aliases)]});
+ });
+ return [...found.values()];
+}
 function appContext(text){
  const t=normalizeArabic(text),ap=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب/.test(t),md=/دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي|دوائيه/.test(t);
  if(!ap&&!md)return null;
- let owner=null;const aliases={father:/الوالد|ابوي|بابا|عبدالله|والدي/,bro:/احمد|اخوي|الاخ|اخي/,mother:/الوالدة|امي|ماما|نورة|والدتي/,daughter:/ليلى|الابنة|بنتي|ابنتي/,me:/انا|لي|ادويتي|مواعيدي|دوائي/};
- for(const [k,re] of Object.entries(aliases)){if(re.test(t)){owner=k;break;}}
+ let owner=null;const family=registeredFamily().map(person=>({...person,aliases:[...person.aliases,...(person.key==='father'?['ابوي','بابا','والدي','الوالد']:[]),...(person.key==='bro'?['اخوي','اخي','الاخ']:[]),...(person.key==='mother'?['امي','ماما','والدتي','الوالدة']:[]),...(person.key==='daughter'?['بنتي','ابنتي','الابنة']:[])]})).sort((a,b)=>Math.max(...b.aliases.map(x=>normalizeArabic(x).length))-Math.max(...a.aliases.map(x=>normalizeArabic(x).length)));for(const person of family){if(person.aliases.some(alias=>alias&&t.includes(normalizeArabic(alias)))){owner=person.key;break;}}if(!owner&&/انا|نفسي|ادويتي|مواعيدي|دوائي/.test(t))owner='me';
  const allRequested=/الكل|كلهم|جميع|جميعهم/.test(t);
- const c={availablePeople:Object.entries(PEOPLE).map(([key,name])=>({key,name})),requestedOwner:owner,needsPersonChoice:!owner&&!allRequested,appointments:[],medications:[]};
+ const c={availablePeople:[{key:'me',name:PEOPLE.me},...registeredFamily().map(p=>({key:p.key,name:p.name,role:p.role}))],requestedOwner:owner,needsPersonChoice:!owner&&!allRequested,appointments:[],medications:[]};
  const ownerFromCard=el=>{const v=el?.dataset?.personKey||el?.dataset?.owner||'';if(PEOPLE[v])return v;for(const k of Object.keys(PEOPLE))if(el?.classList?.contains('person-'+(k==='daughter'?'daughter':k)))return k;const tag=normalizeArabic(el?.querySelector('.person-tag')?.textContent||'');if(/عبدالله|الوالد|ابوي/.test(tag))return 'father';if(/احمد|الاخ/.test(tag))return 'bro';if(/نورة|الوالدة/.test(tag))return 'mother';if(/ليلى|الابنة/.test(tag))return 'daughter';return 'me';};
  const readJson=(key)=>{try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[];}catch(_){return[];}};
  const byId=new Map();
