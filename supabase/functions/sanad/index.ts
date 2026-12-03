@@ -51,7 +51,8 @@ Deno.serve(async (req) => {
       if (!hamsaKey) return Response.json({ error: "Voice service is not configured" }, { status: 503, headers: corsHeaders });
       const text = String(body.text || "").trim().slice(0, 1900);
       if (!text) return Response.json({ error: "Text required" }, { status: 400, headers: corsHeaders });
-      await ensureHamsaVoiceLoaded(hamsaKey);
+      // Realtime TTS accepts a cloned voice UUID directly as `speaker`;
+      // preload is required for async speech jobs, not this synchronous endpoint.
       const audioResponse = await fetch("https://api.tryhamsa.com/v1/realtime/tts", {
         method: "POST",
         headers: { "Authorization": `Token ${hamsaKey}`, "Content-Type": "application/json" },
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
         }),
       });
       if (!audioResponse.ok) {
-        console.error("Hamsa TTS returned status", audioResponse.status);
+        console.error("Hamsa realtime TTS returned status", audioResponse.status, "Check API key access and that the selected voice belongs to the same Hamsa project.");
         return Response.json({ error: "Voice generation failed" }, { status: 502, headers: corsHeaders });
       }
       const audioBytes = new Uint8Array(await audioResponse.arrayBuffer());
@@ -94,7 +95,7 @@ Deno.serve(async (req) => {
       (m.role === "assistant" ? "سند: " : "المستخدم: ") + m.content
     ).join("\n\n");
 
-    const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    const geminiRequest = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -106,10 +107,18 @@ Deno.serve(async (req) => {
         input: conversation,
         store: false,
       }),
-    });
+    };
+    // Gemini 503 is a transient overload condition; retry briefly with backoff.
+    let aiResponse: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", geminiRequest);
+      if (aiResponse.status !== 503 || attempt === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+    if (!aiResponse) throw new Error("Gemini request did not return a response");
     const result = await aiResponse.json();
     if (!aiResponse.ok) {
-      console.error("Gemini provider returned status", aiResponse.status, result?.error?.status || result?.error?.code || "provider_error");
+      console.error("Gemini provider returned status", aiResponse.status, result?.error?.status || result?.error?.code || "provider_error", result?.error?.message || "");
       return Response.json({ error: "تعذّر توليد رد سند من خدمة الذكاء الاصطناعي." }, { status: 502, headers: corsHeaders });
     }
     const reply = result.output_text || (result.steps || [])
