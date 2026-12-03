@@ -273,7 +273,7 @@
     if(sessionError)throw new Error('تعذّر قراءة جلسة الدخول. سجّلي الدخول مجددًا.');
     const accessToken=sessionData?.session?.access_token;
     if(!accessToken)throw new Error('لا توجد جلسة دخول فعّالة في صحتنا. سجّلي الدخول من شاشة الحساب.');
-    const response=await fetch(cfg.url.replace(/\\/$/,'')+'/functions/v1/sanad',{
+    const response=await fetch(cfg.url.replace(/\/$/,'')+'/functions/v1/sanad',{
       method:'POST',
       headers:{
         'Content-Type':'application/json',
