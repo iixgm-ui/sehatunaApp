@@ -39,10 +39,10 @@ Deno.serve(async (req) => {
     const publishableKeysRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}";
     const publishableKeys = JSON.parse(publishableKeysRaw);
     const publishableKey = publishableKeys.default || Deno.env.get("SUPABASE_ANON_KEY");
-    const openAiKey = Deno.env.get("OPENAI_API_KEY");
-    const model = Deno.env.get("OPENAI_MODEL") || "gpt-6.2-sol";
+    const geminiKey = Deno.env.get("GEMINI_API_KEY");
+    const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
     if (!supabaseUrl || !publishableKey) throw new Error("Supabase function environment is incomplete");
-    if (!openAiKey) return Response.json({ error: "Sanad AI is not configured yet" }, { status: 503, headers: corsHeaders });
+    if (!geminiKey) return Response.json({ error: "مفتاح Gemini غير مضبوط في أسرار Supabase." }, { status: 503, headers: corsHeaders });
 
     const supabase = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: userData, error: userError } = await supabase.auth.getUser(token);
@@ -66,6 +66,7 @@ Deno.serve(async (req) => {
           sampleRate: "16k",
           languageId: "ar",
           model: "default",
+          expressiveness: 1,
         }),
       });
       if (!audioResponse.ok) {
@@ -88,27 +89,34 @@ Deno.serve(async (req) => {
       content: String(m?.content || "").slice(0, 1200),
     }));
 
-    const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+    const conversation = cleanMessages.map((m: any) =>
+      (m.role === "assistant" ? "سند: " : "المستخدم: ") + m.content
+    ).join("\\n\\n");
+
+    const aiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${openAiKey}` },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": geminiKey,
+      },
       body: JSON.stringify({
         model,
-        instructions,
-        input: cleanMessages,
-        max_output_tokens: 500,
+        system_instruction: instructions,
+        input: conversation,
         store: false,
       }),
     });
     const result = await aiResponse.json();
     if (!aiResponse.ok) {
-      console.error("AI provider returned status", aiResponse.status);
-      return Response.json({ error: "AI provider request failed" }, { status: 502, headers: corsHeaders });
+      console.error("Gemini provider returned status", aiResponse.status, result?.error?.status || result?.error?.code || "provider_error");
+      return Response.json({ error: "تعذّر توليد رد سند من خدمة الذكاء الاصطناعي." }, { status: 502, headers: corsHeaders });
     }
-    const reply = result.output_text || (result.output || [])
-      .flatMap((item: any) => item.content || [])
-      .filter((part: any) => part.type === "output_text")
+    const reply = result.output_text || (result.steps || [])
+      .filter((step: any) => step.type === "model_output")
+      .flatMap((step: any) => step.content || [])
+      .filter((part: any) => part.type === "text")
       .map((part: any) => part.text)
-      .join("\n");
+      .join("\\n");
     if (!reply) throw new Error("Empty assistant response");
     return Response.json({ reply }, { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
