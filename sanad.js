@@ -24,9 +24,9 @@ function appContext(text){
  if(!ap&&!md)return null;
  let owner=null;const aliases={me:/أنا|لي|أدويتي|مواعيدي|دوائي/,father:/الوالد|أبوي|بابا|عبدالله/,bro:/أحمد|أخوي|الأخ/,mother:/الوالدة|أمي|ماما|نورة/,daughter:/ليلى|الابنة|بنتي/};
  for(const [k,re] of Object.entries(aliases)){if(re.test(t)){owner=k;break;}}
- const c={availablePeople:Object.entries(PEOPLE).map(([key,name])=>({key,name})),requestedOwner:owner,appointments:[],medications:[]};
- if(ap)try{const a=JSON.parse(localStorage.getItem('sehatna_user_appts_v1')||'[]');c.appointments=a.filter(x=>!owner||(x.owner||'me')===owner).slice(0,30).map(x=>({hospital:x.hospital,clinic:x.clinic,doctor:x.doctor,date:x.date,time:x.time,owner:PEOPLE[x.owner||'me']||'فرد من الأسرة',isPast:!!x.isPast}));}catch(_){}
- if(md)try{const a=JSON.parse(localStorage.getItem('sehatna_user_meds_v1')||'[]');c.medications=a.filter(x=>!owner||(x.owner||'me')===owner).slice(0,40).map(x=>({name:x.name,dose:x.dose,type:x.type,method:x.method,instructions:x.instructions,duration:x.duration,frequencyLabel:x.frequencyLabel,times:x.times,owner:PEOPLE[x.owner||'me']||'فرد من الأسرة'}));}catch(_){}
+ const allRequested=/الكل|كلهم|جميع|جميعهم/.test(t);const c={availablePeople:Object.entries(PEOPLE).map(([key,name])=>({key,name})),requestedOwner:owner,needsPersonChoice:!owner&&!allRequested,appointments:[],medications:[]};
+ if(ap&&!c.needsPersonChoice)try{const a=JSON.parse(localStorage.getItem('sehatna_user_appts_v1')||'[]');c.appointments=a.filter(x=>!owner||(x.owner||'me')===owner).slice(0,30).map(x=>({hospital:x.hospital,clinic:x.clinic,doctor:x.doctor,date:x.date,time:x.time,owner:PEOPLE[x.owner||'me']||'فرد من الأسرة',isPast:!!x.isPast}));}catch(_){}
+ if(md&&!c.needsPersonChoice)try{const a=JSON.parse(localStorage.getItem('sehatna_user_meds_v1')||'[]');c.medications=a.filter(x=>!owner||(x.owner||'me')===owner).slice(0,40).map(x=>({name:x.name,dose:x.dose,type:x.type,method:x.method,instructions:x.instructions,duration:x.duration,frequencyLabel:x.frequencyLabel,times:x.times,owner:PEOPLE[x.owner||'me']||'فرد من الأسرة'}));}catch(_){}
  return c;
 }
 function actionFor(t){if(/أضيف موعد|اضيف موعد|موعد جديد|إضافة موعد|اضافة موعد|كيف أضيف موعد/.test(t))return'appointment';if(/أضيف دواء|اضيف دواء|دواء جديد|إضافة دواء|اضافة دواء|كيف أضيف دواء/.test(t))return'medication';if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return'attendance';if(/تأكيد الجرعة|سجل الجرعة|تسجيل الجرعة/.test(t))return'dose';return null;}
