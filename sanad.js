@@ -29,7 +29,7 @@ function appContext(text){
  for(const [k,re] of Object.entries(aliases)){if(re.test(t)){owner=k;break;}}
  const allRequested=/الكل|كلهم|جميع|جميعهم/.test(t);
  const c={availablePeople:Object.entries(PEOPLE).map(([key,name])=>({key,name})),requestedOwner:owner,needsPersonChoice:!owner&&!allRequested,appointments:[],medications:[]};
- const ownerFromCard=el=>{const v=el?.dataset?.personKey||el?.dataset?.owner||'';if(PEOPLE[v])return v;for(const k of Object.keys(PEOPLE))if(el?.classList?.contains('person-'+(k==='daughter'?'daughter':k)))return k;return 'me';};
+ const ownerFromCard=el=>{const v=el?.dataset?.personKey||el?.dataset?.owner||'';if(PEOPLE[v])return v;for(const k of Object.keys(PEOPLE))if(el?.classList?.contains('person-'+(k==='daughter'?'daughter':k)))return k;const tag=normalizeArabic(el?.querySelector('.person-tag')?.textContent||'');if(/عبدالله|الوالد|ابوي/.test(tag))return 'father';if(/احمد|الاخ/.test(tag))return 'bro';if(/نورة|الوالدة/.test(tag))return 'mother';if(/ليلى|الابنة/.test(tag))return 'daughter';return 'me';};
  const readJson=(key)=>{try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[];}catch(_){return[];}};
  const byId=new Map();
  if(ap&&!c.needsPersonChoice){
@@ -101,7 +101,28 @@ function renderDataCards(context,question){
 }
 function actionFor(t){if(/أضيف موعد|اضيف موعد|موعد جديد|إضافة موعد|اضافة موعد|كيف أضيف موعد/.test(t))return'appointment';if(/أضيف دواء|اضيف دواء|دواء جديد|إضافة دواء|اضافة دواء|كيف أضيف دواء/.test(t))return'medication';if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return'attendance';if(/تأكيد الجرعة|سجل الجرعة|تسجيل الجرعة/.test(t))return'dose';return null;}
 function offerAction(kind){const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'فتح صفحة المواعيد',dose:'فتح صفحة الأدوية'};addMessage('هل تريد مني '+labels[kind]+'؟ لن يتم حفظ أي شيء قبل مراجعتك وتأكيدك داخل التطبيق.','bot');const row=document.createElement('div');row.className='sn-confirm';const yes=document.createElement('button');yes.textContent='نعم، افتح القسم';const no=document.createElement('button');no.textContent='إلغاء';yes.onclick=()=>{if(kind==='appointment'&&typeof window.openModal==='function')window.openModal('apptModal');else if(kind==='medication'&&typeof window.openModal==='function')window.openModal('medModal');else if(kind==='attendance'&&typeof window.navigateToPage==='function')window.navigateToPage('appts');else if(kind==='dose'&&typeof window.navigateToPage==='function')window.navigateToPage('meds');else addMessage('افتحي القسم من واجهة التطبيق، لم أغيّر أي بيانات.','bot');row.remove();};no.onclick=()=>{row.remove();addMessage('تمام، ما سويت أي تغيير.','bot');};row.append(yes,no);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;}
-function contextualQuestion(text){const current=normalizeArabic(text);const intent=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب|دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(current);if(intent)return text;const priorUsers=history.filter(m=>m.role==='user').map(m=>m.content);const priorAssistant=history.filter(m=>m.role==='assistant').slice(-1)[0]?.content||'';const family=/الوالد|ابوي|بابا|عبدالله|والدي|احمد|اخوي|الاخ|اخي|الوالدة|امي|ماما|نورة|والدتي|ليلى|الابنة|بنتي|ابنتي/.test(current);const yes=/^(ايه|ايوه|نعم|اي|صح|بالضبط|صحيح|تمام)$/i.test(current);if(family&&priorUsers.length){const previous=priorUsers.slice().reverse().find(m=>/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب|دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(normalizeArabic(m)));if(previous)return previous+' '+text;}if(yes&&/هل تقصد|هل تقصدين|تقصد عرض|تقصدين عرض/.test(normalizeArabic(priorAssistant))&&priorUsers.length>=2)return priorUsers.slice(-2).join(' ');return text;}
+function contextualQuestion(text){
+ const current=normalizeArabic(text);
+ const familyMap=[
+  {key:'father',re:/الوالد|ابوي|بابا|عبدالله|والدي/},
+  {key:'bro',re:/احمد|اخوي|الاخ|اخي/},
+  {key:'mother',re:/الوالدة|امي|ماما|نورة|والدتي/},
+  {key:'daughter',re:/ليلى|الابنة|بنتي|ابنتي/},
+  {key:'me',re:/انا|نفسي|لي/}
+ ];
+ const family=familyMap.find(x=>x.re.test(current));
+ const hasIntent=/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب|دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(current);
+ if(hasIntent)return text;
+ if(!family)return text;
+ const priorUsers=history.filter(m=>m.role==='user').map(m=>m.content);
+ const previous=priorUsers.slice().reverse().find(m=>/موعد|مواعيد|مستشفى|عيادة|دكتور|طبيب|دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(normalizeArabic(m)));
+ if(!previous)return text;
+ const prev=normalizeArabic(previous);
+ const kind=/دواء|ادويه|ادوية|ادويتي|علاج|جرعه|جرعات|حبوب|دوائي/.test(prev)?'medication':'appointment';
+ const kindWord=kind==='medication'?'أدوية':'مواعيد';
+ const personWord={father:'الوالد',bro:'الأخ',mother:'الوالدة',daughter:'الابنة',me:'أنا'}[family.key];
+ return kindWord+' '+personWord;
+}
 async function send(){const text=input.value.trim();if(!text||sendBtn.disabled)return;if(!window.sehatnaSupabase||!window.sehatnaCloud?.isAuthenticated?.()){setStatus('سجّلي الدخول إلى صحتنا أولًا لاستخدام سند.');return;}const questionForContext=contextualQuestion(text);input.value='';addMessage(text,'user');history.push({role:'user',content:text});history=history.slice(-12);sendBtn.disabled=true;setStatus('سند يفكر في الرد...');const thinking=document.createElement('div');thinking.className='sn-thinking';thinking.setAttribute('role','status');thinking.setAttribute('aria-label','سند يجهز الرد');thinking.innerHTML='<span>سند يجهز لك الرد</span><span class="sn-dots" aria-hidden="true"><i></i><i></i><i></i></span>';messages.appendChild(thinking);messages.scrollTop=messages.scrollHeight;try{const context=appContext(questionForContext);const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{messages:history,context}});if(error)throw error;const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');const hasAppts=!!context?.appointments?.length,hasMeds=!!context?.medications?.length;const displayReply=context&&!context.needsPersonChoice&&(hasAppts||hasMeds)?(hasAppts&&hasMeds?'أكيد، هذه مواعيدك وأدويتك المسجلة.':hasAppts?'أكيد، هذه مواعيدك المسجلة.':'أكيد، هذه أدويتك المسجلة.'):reply;addMessage(displayReply,'bot');renderDataCards(context,questionForContext);history.push({role:'assistant',content:displayReply});history=history.slice(-12);setStatus('أنا هنا إذا احتجتِ توضيح.');const a=actionFor(text);if(a)offerAction(a);}catch(e){console.error('Sanad request failed:',e);addMessage('تعذّر الاتصال بسند حاليًا. تأكدي من إعداد Gemini ونشر وظيفة سند في Supabase.','bot');setStatus('تعذّر الاتصال بالخدمة.');}finally{thinking.remove();sendBtn.disabled=false;input.focus();}}
 sendBtn.addEventListener('click',send);input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
 panel.querySelectorAll('.sn-quick button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;send();}));
