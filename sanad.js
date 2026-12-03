@@ -295,7 +295,7 @@
     const action=classifyAction(text);
     if(action){askActionConfirmation(action,text);setStatus('بانتظار تأكيدك.');return;}
     const local=localAnswer(text);
-    if(local){history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);addMessage(local,'assistant');setStatus('تمت قراءة بيانات التطبيق.');return;}
+    if(local){history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);addMessage(local,'assistant');setStatus('تمت قراءة بيانات التطبيق.');if(voiceMode)await speakText(local);return;}
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
     history.push({role:'user',content:text});history=history.slice(-10);setStatus('سند يكتب الآن...');sendBtn.disabled=true;isProcessing=true;
     try{
@@ -303,7 +303,7 @@
       if(error)throw error;
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
-      setStatus('الرد جاهز.');
+      setStatus('الرد جاهز.');if(voiceMode)await speakText(reply);
     }catch(e){console.error('Sanad error',e);const message=e?.message||'تعذّر الاتصال بالخدمة.';addMessage(message,'assistant');setStatus(message);}
     finally{sendBtn.disabled=false;isProcessing=false;if(voiceMode&&!isSpeaking&&!recognition)startRecognition();}
   }
@@ -339,14 +339,13 @@
       const url=URL.createObjectURL(new Blob([bytes],{type:data.mimeType||'audio/wav'}));
       currentAudio=new Audio(url);
       currentAudio.onended=()=>{URL.revokeObjectURL(url);currentAudio=null;isSpeaking=false;if(voiceMode)startRecognition();else setStatus('انتهى الرد الصوتي.');};
-      currentAudio.onerror=()=>{URL.revokeObjectURL(url);currentAudio=null;isSpeaking=false;setStatus('تعذّر تشغيل صوت همسة؛ أجرب الصوت المتاح في المتصفح.');speakWithBrowserFallback(spoken);};
+      currentAudio.onerror=()=>{URL.revokeObjectURL(url);currentAudio=null;isSpeaking=false;setStatus('تعذّر تشغيل صوت همسة. تحققي من خدمة الصوت.');if(voiceMode)startRecognition();};
       await currentAudio.play();
     }catch(err){
-      console.error('Sanad voice error',err);
-      setStatus('صوت همسة غير متاح الآن؛ أجرب الصوت المتاح في المتصفح.');
-      isSpeaking=true;
-      const ok=await speakWithBrowserFallback(spoken);
-      if(!ok){isSpeaking=false;setStatus('تعذّر تشغيل الصوت. استخدمي زر الميكروفون للمحاولة مجددًا.');if(voiceMode)startRecognition();}
+      console.error('Sanad Hamsa voice error',err);
+      isSpeaking=false;
+      setStatus('تعذّر تشغيل صوت همسة المختار. راجعي إعداد خدمة الصوت في Supabase.');
+      if(voiceMode)startRecognition();
     }
   }
   function startRecognition(){
