@@ -46,40 +46,6 @@ Deno.serve(async (req) => {
     if (userError || !userData.user) return Response.json({ error: "Invalid session" }, { status: 401, headers: corsHeaders });
 
     const body = await req.json();
-    if (body.action === "speak") {
-      const hamsaKey = Deno.env.get("HAMSA_API_KEY");
-      if (!hamsaKey) return Response.json({ error: "Voice service is not configured" }, { status: 503, headers: corsHeaders });
-      const text = String(body.text || "").trim().slice(0, 1900);
-      if (!text) return Response.json({ error: "Text required" }, { status: 400, headers: corsHeaders });
-      // Realtime TTS accepts a cloned voice UUID directly as `speaker`;
-      // preload is required for async speech jobs, not this synchronous endpoint.
-      const audioResponse = await fetch("https://api.tryhamsa.com/v1/realtime/tts", {
-        method: "POST",
-        headers: { "Authorization": `Token ${hamsaKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text,
-          speaker: HAMSA_VOICE_ID,
-          dialect: "ksa",
-          mulaw: false,
-          sampleRate: "16k",
-          languageId: "ar",
-          model: "default",
-          expressiveness: 1,
-        }),
-      });
-      if (!audioResponse.ok) {
-        console.error("Hamsa realtime TTS returned status", audioResponse.status, "Check API key access and that the selected voice belongs to the same Hamsa project.");
-        return Response.json({ error: "Voice generation failed" }, { status: 502, headers: corsHeaders });
-      }
-      const audioBytes = new Uint8Array(await audioResponse.arrayBuffer());
-      let binary = "";
-      for (let offset = 0; offset < audioBytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...audioBytes.subarray(offset, offset + 0x8000));
-      }
-      return Response.json({ audioBase64: btoa(binary), mimeType: audioResponse.headers.get("content-type") || "audio/wav" }, {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
     if (!geminiKey) return Response.json({ error: "مفتاح Gemini غير مضبوط في أسرار Supabase." }, { status: 503, headers: corsHeaders });
