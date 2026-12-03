@@ -332,35 +332,46 @@
     wireAuth();
     showLogin();
     try {
-      const { data, error } = await client.auth.getSession();
+      let { data, error } = await client.auth.getSession();
       if (error) throw error;
+      if (!data.session) {
+        // Demo access uses a verified anonymous Supabase identity; no email/password.
+        const anonymous = await client.auth.signInAnonymously();
+        if (anonymous.error) throw anonymous.error;
+        data = { session: anonymous.data.session };
+      }
       currentUser = data.session?.user || null;
       if (currentUser) {
-        const previousUid = rawGet.call(localStorage, 'sehatuna_last_local_scope');
-        activateLocalScope(currentUser.id);
-        const hydratedUid = (() => { try { return sessionStorage.getItem('sehatuna_cloud_hydrated_uid'); } catch (_) { return null; } })();
-        if (previousUid && previousUid !== currentUser.id) {
-          try { sessionStorage.removeItem('sehatuna_cloud_hydrated_uid'); } catch (_) {}
-          await cloud.hydrateLocalData();
-          try { sessionStorage.setItem('sehatuna_cloud_hydrated_uid', currentUser.id); } catch (_) {}
-          location.reload();
-          return;
+        if (currentUser.is_anonymous) {
+          // Preserve demo profile and data in this browser; don't migrate it to a generated UID.
+          hideLogin();
+        } else {
+          const previousUid = rawGet.call(localStorage, 'sehatuna_last_local_scope');
+          activateLocalScope(currentUser.id);
+          const hydratedUid = (() => { try { return sessionStorage.getItem('sehatuna_cloud_hydrated_uid'); } catch (_) { return null; } })();
+          if (previousUid && previousUid !== currentUser.id) {
+            try { sessionStorage.removeItem('sehatuna_cloud_hydrated_uid'); } catch (_) {}
+            await cloud.hydrateLocalData();
+            try { sessionStorage.setItem('sehatuna_cloud_hydrated_uid', currentUser.id); } catch (_) {}
+            location.reload();
+            return;
+          }
+          if (hydratedUid !== currentUser.id) {
+            try { await cloud.hydrateLocalData(); } catch (hydrateError) { console.error('Cloud hydration failed:', hydrateError); }
+            try { sessionStorage.setItem('sehatuna_cloud_hydrated_uid', currentUser.id); } catch (_) {}
+            location.reload();
+            return;
+          }
+          hideLogin();
         }
-        if (hydratedUid !== currentUser.id) {
-          try { await cloud.hydrateLocalData(); } catch (hydrateError) { console.error('Cloud hydration failed:', hydrateError); }
-          try { sessionStorage.setItem('sehatuna_cloud_hydrated_uid', currentUser.id); } catch (_) {}
-          location.reload();
-          return;
-        }
-        hideLogin();
-      } else {
-        currentUser = null;
-        try { sessionStorage.removeItem('sehatna_logged_in'); } catch (_) {}
-        showLogin();
       }
     } catch (e) {
       console.error('Supabase auth initialization failed:', e);
-      toast('تعذّر الاتصال بخدمة الحسابات. تحققي من إعدادات Supabase والإنترنت.');
+      if (/anonymous|disabled|not enabled/i.test(e?.message || '')) {
+        toast('فعّلي Anonymous Sign-Ins من إعدادات Supabase Auth لتشغيل وضع العرض التجريبي.');
+      } else {
+        toast('تعذّر تجهيز جلسة العرض التجريبي. تحققي من إعدادات Supabase والإنترنت.');
+      }
       showLogin();
     }
     if (new URLSearchParams(location.hash.replace(/^#/, '')).get('type') === 'recovery') {
@@ -370,8 +381,8 @@
       const nextUser = session?.user || null;
       if (nextUser && (!currentUser || nextUser.id !== currentUser.id)) {
         currentUser = nextUser;
-        activateLocalScope(currentUser.id);
-        location.reload();
+        if (!nextUser.is_anonymous) { activateLocalScope(currentUser.id); location.reload(); }
+        else { hideLogin(); }
       } else if (!nextUser && currentUser) {
         currentUser = null;
         DATA_KEYS.forEach(k => rawRemove.call(localStorage, k));
