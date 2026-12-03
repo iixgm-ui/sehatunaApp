@@ -32,10 +32,10 @@
     <div class="sanad-messages" id="sanadMessages" aria-live="polite"><div class="sanad-msg assistant">هلا، أنا سند 🌿\nوش تحتاج؟ أقدر أساعدك بمواعيدك وأدويتك أو أي شيء في تطبيق صحتنا.</div></div>
     <div class="sanad-quick" id="sanadQuick"><button type="button">مواعيدي</button><button type="button">أدويتي</button><button type="button">إضافة موعد</button></div>
     <div class="sanad-status" id="sanadStatus">الكتابة متاحة دائمًا · الميكروفون يعمل عند الضغط فقط</div>
-    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-voice" id="sanadVoice" type="button" aria-label="تشغيل المحادثة الصوتية" title="تشغيل المحادثة الصوتية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.8" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"></path><path d="M2 9v6M22 9v6" opacity=".65"></path></svg></button><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
+    <div class="sanad-compose"><textarea id="sanadInput" rows="1" maxlength="1200" placeholder="اكتب لسند..."></textarea><button class="sanad-send" id="sanadSend" type="button">إرسال</button></div>`;
   document.body.append(launch,panel);
   const messagesEl=panel.querySelector('#sanadMessages'), input=panel.querySelector('#sanadInput'), status=panel.querySelector('#sanadStatus');
-  let history=[], lastReply='', recognition=null, voiceMode=false, isSpeaking=false, isProcessing=false, currentAudio=null, currentSpeech=null, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all', lastApptOwner=null, lastMedOwner='me';
+  let history=[], lastReply='', isProcessing=false, pendingAction=null, pendingActionText='', lastLocalIntent=null, lastApptPeriod='all', lastApptOwner=null, lastMedOwner='me';
   const addMessage=(text,role)=>{
     const el=document.createElement('div');el.className='sanad-msg '+role;
     if(typeof text==='string'&&(text.startsWith('[[SANAD_APPT_CARDS]]')||text.startsWith('[[SANAD_MED_CARDS]]'))){
@@ -63,7 +63,6 @@
       }catch{el.textContent=String(text);}
     }else el.textContent=text;
     messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;
-    if(role==='assistant'&&voiceMode&&!String(text).startsWith('[[SANAD_')) speakText(String(text));
     return el;
   };
   const setStatus=t=>{status.textContent=t;};
@@ -74,8 +73,8 @@
     input.value='';
     setStatus('اكتب لي وش تحتاج.');
   }
-  function closePanel(){stopVoiceMode();panel.classList.remove('open');resetConversation();}
-  launch.addEventListener('click',()=>{if(panel.classList.contains('open'))closePanel();else{panel.classList.add('open');input.focus();voiceMode=true;panel.querySelector('#sanadVoice').classList.add('active');setStatus('جاري تجهيز الميكروفون والصوت...');const mic=navigator.mediaDevices?.getUserMedia?navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{stream.getTracks().forEach(track=>track.stop());return true;}).catch(()=>false):Promise.resolve(false);speakText('مرحبًا، هنا صحتنا. أنا سند، وش تحتاج؟');mic.then(ok=>{if(!ok&&voiceMode)setStatus('اسمحي باستخدام الميكروفون من المتصفح، أو استخدمي الكتابة.');});}});
+  function closePanel(){panel.classList.remove('open');resetConversation();}
+  launch.addEventListener('click',()=>{if(panel.classList.contains('open'))closePanel();else{panel.classList.add('open');input.focus();setStatus('اكتب لي وش تحتاج.');}});
   panel.querySelector('#sanadClose').addEventListener('click',closePanel);
   function classifyAction(text){
     const t=text.toLowerCase();
@@ -295,7 +294,7 @@
     const action=classifyAction(text);
     if(action){askActionConfirmation(action,text);setStatus('بانتظار تأكيدك.');return;}
     const local=localAnswer(text);
-    if(local){history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);addMessage(local,'assistant');setStatus('تمت قراءة بيانات التطبيق.');if(voiceMode)await speakText(local);return;}
+    if(local){history.push({role:'user',content:text},{role:'assistant',content:local});history=history.slice(-10);addMessage(local,'assistant');setStatus('تمت قراءة بيانات التطبيق.');return;}
     if(!window.sehatnaSupabase){setStatus('تعذّر تحميل اتصال Supabase. حدّثي الصفحة.');return;}
     history.push({role:'user',content:text});history=history.slice(-10);setStatus('سند يكتب الآن...');sendBtn.disabled=true;isProcessing=true;
     try{
@@ -303,75 +302,13 @@
       if(error)throw error;
       const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');
       lastReply=reply;addMessage(reply,'assistant');history.push({role:'assistant',content:reply});history=history.slice(-10);
-      setStatus('الرد جاهز.');if(voiceMode)await speakText(reply);
+      setStatus('الرد جاهز.');
     }catch(e){console.error('Sanad error',e);const message=e?.message||'تعذّر الاتصال بالخدمة.';addMessage(message,'assistant');setStatus(message);}
-    finally{sendBtn.disabled=false;isProcessing=false;if(voiceMode&&!isSpeaking&&!recognition)startRecognition();}
+    finally{sendBtn.disabled=false;isProcessing=false;}
   }
   panel.querySelector('#sanadSend').addEventListener('click',send);
   panel.querySelectorAll('#sanadQuick button').forEach(btn=>btn.addEventListener('click',()=>{input.value=btn.textContent;send();}));
 
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
 
-  function speakWithBrowserFallback(text){
-    return new Promise((resolve)=>{
-      if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined'){resolve(false);return;}
-      try{
-        window.speechSynthesis.cancel();
-        const utterance=new SpeechSynthesisUtterance(text);
-        utterance.lang='ar-SA';utterance.rate=0.96;utterance.pitch=1;
-        currentSpeech=utterance;
-        utterance.onend=()=>{currentSpeech=null;isSpeaking=false;setStatus(voiceMode?'أنا أسمعك... تكلّم الآن.':'انتهى الرد الصوتي.');if(voiceMode)startRecognition();resolve(true);};
-        utterance.onerror=()=>{currentSpeech=null;isSpeaking=false;if(voiceMode)startRecognition();resolve(false);};
-        window.speechSynthesis.speak(utterance);
-      }catch(_){isSpeaking=false;resolve(false);}
-    });
-  }
-  async function speakText(text){
-    const spoken=String(text||'').replace(/\[\[SANAD_[A-Z_]+\]\][\s\S]*/,'').trim().slice(0,1900);
-    if(!spoken)return;
-    if(recognition){try{recognition.onend=null;recognition.stop();}catch(_){}recognition=null;}
-    isSpeaking=true;setStatus('سند يتحدث...');
-    try{
-      const {data}=await invokeSanad({action:'speak',text:spoken});
-      if(!data?.audioBase64)throw new Error('No audio returned');
-      const binary=atob(data.audioBase64),bytes=new Uint8Array(binary.length);
-      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-      const url=URL.createObjectURL(new Blob([bytes],{type:data.mimeType||'audio/wav'}));
-      currentAudio=new Audio(url);
-      currentAudio.onended=()=>{URL.revokeObjectURL(url);currentAudio=null;isSpeaking=false;if(voiceMode)startRecognition();else setStatus('انتهى الرد الصوتي.');};
-      currentAudio.onerror=()=>{URL.revokeObjectURL(url);currentAudio=null;isSpeaking=false;setStatus('تعذّر تشغيل صوت همسة. تحققي من خدمة الصوت.');if(voiceMode)startRecognition();};
-      await currentAudio.play();
-    }catch(err){
-      console.error('Sanad Hamsa voice error',err);
-      isSpeaking=false;
-      setStatus('تعذّر تشغيل صوت همسة المختار. راجعي إعداد خدمة الصوت في Supabase.');
-      if(voiceMode)startRecognition();
-    }
-  }
-  function startRecognition(){
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!voiceMode||isSpeaking||recognition||!panel.classList.contains('open'))return;
-    if(!SR){voiceMode=false;panel.querySelector('#sanadVoice').classList.remove('active');setStatus('التعرف الصوتي غير مدعوم في هذا المتصفح.');return;}
-    const rec=new SR();recognition=rec;rec.lang='ar-SA';rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
-    rec.onstart=()=>setStatus('أنا أسمعك... تكلّم الآن.');
-    rec.onresult=ev=>{
-      const transcript=ev.results?.[0]?.[0]?.transcript?.trim();
-      if(transcript){input.value=transcript;setStatus('وصل كلامك لسند...');send();}
-    };
-    rec.onerror=ev=>{if(ev.error!=='no-speech'&&ev.error!=='aborted')setStatus('ما التقطت كلامك بوضوح. حاول مرة ثانية.');};
-    rec.onend=()=>{if(recognition===rec)recognition=null;if(voiceMode&&!isSpeaking&&!isProcessing)setTimeout(startRecognition,350);};
-    try{rec.start();}catch(_){recognition=null;setStatus('تعذّر تشغيل الميكروفون.');}
-  }
-  function stopVoiceMode(){
-    voiceMode=false;isSpeaking=false;
-    if(recognition){try{recognition.onend=null;recognition.stop();}catch(_){}recognition=null;}
-    if(currentAudio){currentAudio.pause();currentAudio=null;}if(currentSpeech&&'speechSynthesis' in window){window.speechSynthesis.cancel();currentSpeech=null;}
-    const btn=panel.querySelector('#sanadVoice');if(btn)btn.classList.remove('active');
-  }
-  panel.querySelector('#sanadVoice').addEventListener('click',()=>{
-    if(voiceMode){stopVoiceMode();setStatus('تم إيقاف المحادثة الصوتية.');return;}
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){setStatus('التعرف الصوتي غير مدعوم في هذا المتصفح. استخدمي الكتابة.');return;}
-    voiceMode=true;panel.querySelector('#sanadVoice').classList.add('active');setStatus('تم تشغيل المحادثة الصوتية.');startRecognition();
-  });
 })();
