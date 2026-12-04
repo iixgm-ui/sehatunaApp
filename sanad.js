@@ -112,8 +112,62 @@ function renderDataCards(context,question){
  if(showMed&&!context.medications?.length&&!context.needsPersonChoice)addMessage('ما لقيت أدوية محفوظة لهذا الشخص حاليًا.','bot');
  messages.scrollTop=messages.scrollHeight;
 }
-function actionFor(t){if(/أضيف موعد|اضيف موعد|موعد جديد|إضافة موعد|اضافة موعد|كيف أضيف موعد/.test(t))return'appointment';if(/أضيف دواء|اضيف دواء|دواء جديد|إضافة دواء|اضافة دواء|كيف أضيف دواء/.test(t))return'medication';if(/حضرت|تسجيل الحضور|تأكيد الحضور/.test(t))return'attendance';if(/تأكيد الجرعة|سجل الجرعة|تسجيل الجرعة/.test(t))return'dose';return null;}
-function offerAction(kind){const labels={appointment:'فتح نموذج إضافة موعد',medication:'فتح نموذج إضافة دواء',attendance:'فتح صفحة المواعيد',dose:'فتح صفحة الأدوية'};addMessage('هل تريد مني '+labels[kind]+'؟ لن يتم حفظ أي شيء قبل مراجعتك وتأكيدك داخل التطبيق.','bot');const row=document.createElement('div');row.className='sn-confirm';const yes=document.createElement('button');yes.textContent='نعم، افتح القسم';const no=document.createElement('button');no.textContent='إلغاء';yes.onclick=()=>{if(kind==='appointment'&&typeof window.openModal==='function')window.openModal('apptModal');else if(kind==='medication'&&typeof window.openModal==='function')window.openModal('medModal');else if(kind==='attendance'&&typeof window.navigateToPage==='function')window.navigateToPage('appts');else if(kind==='dose'&&typeof window.navigateToPage==='function')window.navigateToPage('meds');else addMessage('افتحي القسم من واجهة التطبيق، لم أغيّر أي بيانات.','bot');row.remove();};no.onclick=()=>{row.remove();addMessage('تمام، ما سويت أي تغيير.','bot');};row.append(yes,no);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;}
+function actionFor(t){
+ const n=normalizeArabic(t);
+ if(/اضف.*(موعد|موعدا)|ضيف.*موعد|موعد جديد|اضافه موعد|سجل موعد/.test(n))return'appointment';
+ if(/اضف.*(دواء|دوا)|ضيف.*(دواء|دوا)|دواء جديد|اضافه دواء|سجل دواء/.test(n))return'medication';
+ if(/اضف.*(ملف|تقرير|تحليل)|ضيف.*(ملف|تقرير|تحليل)|ملف طبي جديد/.test(n))return'file';
+ if(/حضرت|تسجيل الحضور|تاكيد الحضور/.test(n))return'attendance';
+ if(/تاكيد الجرعه|سجل الجرعه|تسجيل الجرعه/.test(n))return'dose';
+ return null;
+}
+function extractOwner(text){
+ const n=normalizeArabic(text);
+ const aliases=[['father',/الوالد|ابوي|بابا|عبدالله|والدي/],['bro',/احمد|اخوي|اخي|الاخ/],['mother',/الوالده|امي|ماما|نوره|والدتي/],['daughter',/ليلى|الابنه|بنتي|ابنتي/],['me',/ساره|انا|نفسي|لي/]];
+ for(const [key,re] of aliases)if(re.test(n))return key;
+ return null;
+}
+function setDraftValue(id,value){
+ const el=document.getElementById(id);if(!el||value==null||value==='')return false;
+ el.value=String(value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;
+}
+function openDraft(kind,text){
+ const owner=extractOwner(text);
+ const n=normalizeArabic(text);
+ if(kind==='medication'){
+  const nameMatch=String(text).match(/(?:دواء|دوا|علاج)\\s+(.+?)(?=\\s+(?:لساره|لسارة|للوالد|لابوي|لاحمد|لأحمد|للام|لأمي|لنوره|لنورة|لليلى|ليلى|بجرعه|جرعه|جرعة)|$)/i);
+  const name=nameMatch?.[1]?.trim().replace(/[.،؛]+$/,'')||'';
+  const doseMatch=String(text).match(/(?:بجرعه|جرعة|جرعه)\\s*([\\w٠-٩.]+(?:\\s*(?:mg|ml|ملغ|مل|مجم))?)/i);
+  window.openModal?.('medModal');
+  const filled=[];
+  if(name&&setDraftValue('medName',name))filled.push('اسم الدواء');
+  if(owner&&setDraftValue('medOwner',owner))filled.push('صاحب الدواء');
+  if(doseMatch&&setDraftValue('medDose',doseMatch[1]))filled.push('الجرعة المذكورة');
+  addMessage('فتحت لك نموذج إضافة الدواء'+(filled.length?' وعبّيت: '+filled.join('، '):'')+'. راجعي البيانات. الجرعة والتكرار والمدة اتركيها حسب الوصفة أو تعليمات الطبيب، ولن أحفظ شيئًا دون ضغطك على «حفظ الدواء».','bot');
+  return true;
+ }
+ if(kind==='appointment'){
+  window.openModal?.('apptModal');
+  if(owner)setDraftValue('apptOwner',owner);
+  const hospital=String(text).match(/(?:في|بمستشفى|مستشفى)\\s+([^،.]+?)(?=\\s+(?:عياده|عيادة|قسم|مع|بتاريخ|يوم|الساعه|الساعة)|$)/i);
+  const clinic=String(text).match(/(?:عياده|عيادة|قسم)\\s+([^،.]+?)(?=\\s+(?:في|بمستشفى|مستشفى|مع|بتاريخ|يوم|الساعه|الساعة)|$)/i);
+  const doctor=String(text).match(/(?:د\\.?|الدكتور|الدكتوره|الطبيب)\\s*([^،.]+)/i);
+  if(hospital)setDraftValue('apptHospital',hospital[1].trim());
+  if(clinic)setDraftValue('apptClinic',clinic[1].trim());
+  if(doctor)setDraftValue('apptDoctor',doctor[1].trim());
+  addMessage('فتحت لك نموذج الموعد'+(owner?' وحددت صاحب الموعد':'')+'. عبّئي المستشفى والعيادة والتاريخ والوقت الناقصة، ثم راجعيها واحفظيها بنفسك.','bot');
+  return true;
+ }
+ if(kind==='file'){
+  window.openModal?.('fileModal');
+  const title=String(text).replace(/^(?:لو سمحت|من فضلك)?\\s*(?:اضف|ضيف|اضافة|اضافه|سجل)\\s*/,'').trim();
+  if(title&&!/^(ملف|ملف طبي|تقرير|تحليل)$/i.test(title))setDraftValue('fileTitle',title);
+  addMessage('فتحت لك نموذج إضافة ملف طبي. اختاري الملف من جهازك وراجعي عنوانه قبل الحفظ.','bot');
+  return true;
+ }
+ return false;
+}
+function offerAction(kind,text){if(openDraft(kind,text))return;const labels={attendance:'فتح صفحة المواعيد',dose:'فتح صفحة الأدوية'};addMessage('أقدر أفتح لك القسم المناسب.','bot');const row=document.createElement('div');row.className='sn-confirm';const yes=document.createElement('button');yes.textContent='نعم، افتح القسم';const no=document.createElement('button');no.textContent='إلغاء';yes.onclick=()=>{if(kind==='attendance')window.navigateToPage?.('appts');else if(kind==='dose')window.navigateToPage?.('meds');row.remove();};no.onclick=()=>row.remove();row.append(yes,no);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;}
 function contextualQuestion(text){
  const current=normalizeArabic(text);
  const familyMap=[
@@ -136,7 +190,7 @@ function contextualQuestion(text){
  const personWord={father:'الوالد',bro:'الأخ',mother:'الوالدة',daughter:'الابنة',me:'أنا'}[family.key];
  return kindWord+' '+personWord;
 }
-async function send(){const text=input.value.trim();if(!text||sendBtn.disabled)return;if(!window.sehatnaSupabase||!window.sehatnaCloud?.isAuthenticated?.()){setStatus('سجّلي الدخول إلى صحتنا أولًا لاستخدام سند.');return;}const questionForContext=contextualQuestion(text);input.value='';addMessage(text,'user');history.push({role:'user',content:text});history=history.slice(-12);sendBtn.disabled=true;setStatus('سند يفكر في الرد...');const thinking=document.createElement('div');thinking.className='sn-thinking';thinking.setAttribute('role','status');thinking.setAttribute('aria-label','سند يجهز الرد');thinking.innerHTML='<span>سند يجهز لك الرد</span><span class="sn-dots" aria-hidden="true"><i></i><i></i><i></i></span>';messages.appendChild(thinking);messages.scrollTop=messages.scrollHeight;try{const context=appContext(questionForContext);const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{messages:history,context}});if(error)throw error;const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');const hasAppts=!!context?.appointments?.length,hasMeds=!!context?.medications?.length;const displayReply=context&&!context.needsPersonChoice&&(hasAppts||hasMeds)?(hasAppts&&hasMeds?'أكيد، هذه مواعيدك وأدويتك المسجلة.':hasAppts?'أكيد، هذه مواعيدك المسجلة.':'أكيد، هذه أدويتك المسجلة.'):reply;addMessage(displayReply,'bot');renderDataCards(context,questionForContext);history.push({role:'assistant',content:displayReply});history=history.slice(-12);setStatus('أنا هنا إذا احتجتِ توضيح.');const a=actionFor(text);if(a)offerAction(a);}catch(e){console.error('Sanad request failed:',e);addMessage('تعذّر الاتصال بسند حاليًا. تأكدي من إعداد Gemini ونشر وظيفة سند في Supabase.','bot');setStatus('تعذّر الاتصال بالخدمة.');}finally{thinking.remove();sendBtn.disabled=false;input.focus();}}
+async function send(){const text=input.value.trim();if(!text||sendBtn.disabled)return;if(!window.sehatnaSupabase||!window.sehatnaCloud?.isAuthenticated?.()){setStatus('سجّلي الدخول إلى صحتنا أولًا لاستخدام سند.');return;}const questionForContext=contextualQuestion(text);input.value='';addMessage(text,'user');history.push({role:'user',content:text});history=history.slice(-12);sendBtn.disabled=true;setStatus('سند يفكر في الرد...');const thinking=document.createElement('div');thinking.className='sn-thinking';thinking.setAttribute('role','status');thinking.setAttribute('aria-label','سند يجهز الرد');thinking.innerHTML='<span>سند يجهز لك الرد</span><span class="sn-dots" aria-hidden="true"><i></i><i></i><i></i></span>';messages.appendChild(thinking);messages.scrollTop=messages.scrollHeight;try{const context=appContext(questionForContext);const {data,error}=await window.sehatnaSupabase.functions.invoke('sanad',{body:{messages:history,context}});if(error)throw error;const reply=String(data?.reply||'ما قدرت أجهز رد الآن. جربي مرة ثانية.');const hasAppts=!!context?.appointments?.length,hasMeds=!!context?.medications?.length;const displayReply=context&&!context.needsPersonChoice&&(hasAppts||hasMeds)?(hasAppts&&hasMeds?'أكيد، هذه مواعيدك وأدويتك المسجلة.':hasAppts?'أكيد، هذه مواعيدك المسجلة.':'أكيد، هذه أدويتك المسجلة.'):reply;addMessage(displayReply,'bot');renderDataCards(context,questionForContext);history.push({role:'assistant',content:displayReply});history=history.slice(-12);setStatus('أنا هنا إذا احتجتِ توضيح.');const a=actionFor(text);if(a)offerAction(a,text);}catch(e){console.error('Sanad request failed:',e);addMessage('تعذّر الاتصال بسند حاليًا. تأكدي من إعداد Gemini ونشر وظيفة سند في Supabase.','bot');setStatus('تعذّر الاتصال بالخدمة.');}finally{thinking.remove();sendBtn.disabled=false;input.focus();}}
 sendBtn.addEventListener('click',send);input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
 panel.querySelectorAll('.sn-quick button').forEach(b=>b.addEventListener('click',()=>{input.value=b.textContent;send();}));
 micBtn.addEventListener('click',()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){setStatus('الإملاء الصوتي غير مدعوم هنا. استخدمي الكتابة.');return;}if(recognition){recognition.stop();recognition=null;micBtn.classList.remove('sn-recording');setStatus('تم إيقاف الميكروفون.');return;}recognition=new SR();recognition.lang='ar-SA';recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{micBtn.classList.add('sn-recording');setStatus('الميكروفون يعمل بعد إذنك...');};recognition.onresult=e=>{input.value=e.results[0][0].transcript;setStatus('راجعي النص ثم اضغطي إرسال.');};recognition.onerror=()=>setStatus('ما ضبط التعرف على الصوت. تقدرين تكتبين بدلًا منه.');recognition.onend=()=>{recognition=null;micBtn.classList.remove('sn-recording');};try{recognition.start();}catch(_){recognition=null;setStatus('تعذّر تشغيل الميكروفون.');}});
