@@ -2,3 +2,6 @@ project_id = "lgxueqjcedtixgdifegh"
 
 [functions.sanad]
 verify_jwt = true
+
+[functions.sanad-demo-data]
+verify_jwt = true
