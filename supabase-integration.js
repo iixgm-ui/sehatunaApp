@@ -139,31 +139,8 @@
       if (error) throw error;
       return { saved: true };
     },
-    async syncAppointments(items) {
-      const user = await this.requireUser();
-      if (!Array.isArray(items) || !items.length) return;
-      const rows = items.map(a => ({
-        user_id: user.id, client_ref: String(a.id), hospital: a.hospital || '', clinic: a.clinic || '',
-        doctor: a.doctor || '', appointment_date: a.date || null, appointment_time: a.time || null,
-        owner_key: a.owner || 'me', owner_label: a.ownerLabel || '', status: a.isPast ? 'past' : 'scheduled'
-      }));
-      const { error } = await client.from('appointments').upsert(rows, { onConflict: 'user_id,client_ref' });
-      if (error) throw error;
-    },
-    async syncMedications(items) {
-      const user = await this.requireUser();
-      if (!Array.isArray(items) || !items.length) return;
-      const rows = items.map(m => ({
-        user_id: user.id, client_ref: String(m.id), name: String(m.name || '').slice(0,200),
-        dose: String(m.dose || '').slice(0,100), medication_type: String(m.type || '').slice(0,80),
-        method: String(m.method || '').slice(0,100), instructions: String(m.instructions || '').slice(0,2000),
-        duration: String(m.duration || '').slice(0,100), owner_key: String(m.owner || 'me'),
-        frequency: String(m.frequency || ''), frequency_label: String(m.frequencyLabel || ''),
-        times: Array.isArray(m.times) ? m.times : [], first_dose: m.firstDose || null
-      }));
-      const { error } = await client.from('medications').upsert(rows, { onConflict: 'user_id,client_ref' });
-      if (error) throw error;
-    },
+    async syncAppointments() { return true; },
+    async syncMedications() { return true; },
     async deleteAppointment(id) {
       const user = await this.requireUser();
       const { error } = await client.from('appointments').delete().eq('user_id', user.id).eq('client_ref', String(id));
@@ -186,42 +163,7 @@
       if (error) throw error;
     },
     async hydrateLocalData() {
-      const user = await this.requireUser();
-      const [{ data: appts, error: apptError }, { data: meds, error: medError }] = await Promise.all([
-        client.from('appointments').select('*').eq('user_id', user.id),
-        client.from('medications').select('*').eq('user_id', user.id).eq('active', true)
-      ]);
-      if (apptError) throw apptError;
-      if (medError) throw medError;
-      const localAppts = JSON.parse(localStorage.getItem('sehatna_user_appts_v1') || '[]');
-      const cloudAppts = (appts || []).filter(a => String(a.client_ref).startsWith('user-appt-')).map(a => ({
-        id: a.client_ref, hospital: a.hospital || '', clinic: a.clinic || '', doctor: a.doctor || '',
-        date: a.appointment_date || '', time: a.appointment_time || '', owner: a.owner_key || 'me',
-        ownerLabel: a.owner_label || '', escortNeeded: false, escortName: '',
-        isPast: ['past','attended','cancelled'].includes(a.status), createdAt: Date.parse(a.created_at || '') || Date.now()
-      }));
-      const apptMap = new Map(localAppts.map(a => [String(a.id), a]));
-      cloudAppts.forEach(a => apptMap.set(String(a.id), { ...(apptMap.get(String(a.id)) || {}), ...a }));
-      localStorage.setItem('sehatna_user_appts_v1', JSON.stringify(Array.from(apptMap.values())));
-
-      const localMeds = JSON.parse(localStorage.getItem('sehatna_user_meds_v1') || '[]');
-      const cloudMeds = (meds || []).map(m => ({
-        id: m.client_ref, name: m.name, dose: m.dose, type: m.medication_type, method: m.method,
-        instructions: m.instructions, duration: m.duration, owner: m.owner_key, frequency: m.frequency,
-        frequencyLabel: m.frequency_label, times: m.times || [], firstDose: m.first_dose || '', createdAt: Date.parse(m.created_at || '') || Date.now()
-      }));
-      const medMap = new Map(localMeds.map(m => [String(m.id), m]));
-      cloudMeds.forEach(m => medMap.set(String(m.id), { ...(medMap.get(String(m.id)) || {}), ...m }));
-      localStorage.setItem('sehatna_user_meds_v1', JSON.stringify(Array.from(medMap.values())));
-
-      const attended = JSON.parse(localStorage.getItem('sehatna_attended_appts_v1') || '{}');
-      const afterStore = JSON.parse(localStorage.getItem('sehatna_after_appointment_v1') || '{}');
-      (appts || []).forEach(a => {
-        if (a.status === 'attended' && a.attended_at) attended[a.client_ref] = { attendedAt: Date.parse(a.attended_at), afterId: a.client_ref };
-        if (a.after_details && Object.keys(a.after_details).length) afterStore[a.client_ref] = a.after_details;
-      });
-      localStorage.setItem('sehatna_attended_appts_v1', JSON.stringify(attended));
-      localStorage.setItem('sehatna_after_appointment_v1', JSON.stringify(afterStore));
+      // Appointments and medications intentionally remain local to this device.
       return true;
     },
     async createFamilyMember(member) {
